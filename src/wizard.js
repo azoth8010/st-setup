@@ -456,7 +456,7 @@ export function 挂载(容器, 选项 = {}) {
   }
 
   /* 运行环境：能探的都真探，探不到的标「需自查」，不摆样子 */
-  function 探测环境() {
+  async function 探测环境() {
     const 置 = (键, 状态, 说明) => {
       const 块 = 容器.querySelector('[data-chk="' + 键 + '"]');
       if (!块) return;
@@ -479,15 +479,29 @@ export function 挂载(容器, 选项 = {}) {
 
     置('mvu', 有('Mvu') ? 'ok' : '…', 有('Mvu') ? '' : '还没初始化，进正文后才会挂上；若届时报「stat_data 为空」，先关掉全局 MVU 脚本。');
 
-    let 世界书 = false;
+    let 世界书 = false, 书们 = [];
+    // 角色卡绑定的主/附加世界书在角色数据里，不一定是 chatMetadata.world_info
     try {
-      const ctx = (typeof SillyTavern !== 'undefined' && SillyTavern.getContext) ? SillyTavern.getContext() : null;
-      const 名 = ctx && ctx.chatMetadata && ctx.chatMetadata.world_info;
-      世界书 = !!(名 || (ctx && ctx.worldInfo));
-    } catch (e) { 世界书 = false; }
-    置('wb', 世界书 ? 'ok' : '…', 世界书 ? '' : '没读到当前对话绑定的世界书，自己在酒馆的世界书面板确认一下。');
+      if (typeof getCharLorebooks === 'function') {
+        const t = await getCharLorebooks();
+        if (t && t.primary) 书们.push(t.primary);
+        if (t && Array.isArray(t.additional)) 书们.push.apply(书们, t.additional);
+      }
+    } catch (e) { /* 继续往下试 */ }
+    if (!书们.length) {
+      try { if (typeof getLorebookNames === 'function') 书们 = (await getLorebookNames()) || []; } catch (e) { 书们 = []; }
+    }
+    if (!书们.length) {
+      try {
+        const ctx = (typeof SillyTavern !== 'undefined' && SillyTavern.getContext) ? SillyTavern.getContext() : null;
+        const 名 = ctx && ctx.chatMetadata && ctx.chatMetadata.world_info;
+        if (名) 书们.push(名);
+      } catch (e) { /* 探不到就算没读到 */ }
+    }
+    世界书 = 书们.length > 0;
+    置('wb', 世界书 ? 'ok' : '…', 世界书 ? ('读到：' + 书们.slice(0, 3).join('、')) : '没读到角色卡绑定的世界书，在酒馆的角色世界书面板确认一下。');
 
-    置('extra', '…', '这一项脚本探不到：确认「额外模型解析」已开且填了模型，否则判定与变量都不会结算。');
+    置('extra', '…', '这一项脚本探不到：请自行确认「额外模型解析」已开。');
   }
 
   const 声明箱 = 容器.querySelector('#decl-box');
@@ -498,7 +512,7 @@ export function 挂载(容器, 选项 = {}) {
     )).join('');
   }
 
-  探测环境();
+  Promise.resolve(探测环境()).catch(function () {});
 
   /* 宽度：首楼会被渲染在一个「按内容撑宽」的 iframe 里，自己这一层不可信。
      量宿主的消息正文列，给卡片写死 px；并且必须持续跟着宿主变——
