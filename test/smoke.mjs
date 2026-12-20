@@ -24,7 +24,7 @@ function 装环境(世界书, 选项 = {}) {
   globalThis.deleteWorldbookEntries = async (n, p) => { 世界书[n] = 世界书[n].filter((e) => !p(e)); };
   globalThis.createWorldbookEntries = async (n, list) => {
     if (选项.拒绝创建) throw new Error('模拟：写入被拒');
-    list.forEach((e, i) => 世界书[n].push({ uid: 100 + i, ...e }));
+    list.forEach((e, i) => 世界书[n].push({ uid: 100 + i, comment: e.comment ?? e.name, ...e }));
   };
   globalThis.getVariables = () => 状态.chatVars;
   globalThis.insertOrAssignVariables = async (o) => Object.assign(状态.chatVars, o);
@@ -105,8 +105,12 @@ const r = await setup.写入({ 名字: '阿甲', 玩家段, 起点: 'A' });
 断言(r.字节数 > 100, '写入返回字节数');
 断言(状态.消息.length === 1 && 状态.触发 === 1, '发出 1 条消息并触发 1 次');
 断言(r.玩家.HP === 17, '派生生效（HP = 10 + 力）');
-断言(世界书.W.filter((e) => e.comment.includes('[initvar]')).length === 1, 'initvar 仍只有 1 条');
-断言(世界书.W.some((e) => e.comment === '[主角档案]'), '主角档案已写入');
+const initItem = 世界书.W.find((e) => (e.comment ?? e.name).includes('[initvar]'));
+const profItem = 世界书.W.find((e) => (e.comment ?? e.name) === '[主角档案]');
+断言(!!initItem && initItem.enabled === false, 'initvar 新版格式保持禁用（enabled: false）');
+断言(!!profItem && profItem.enabled === true && profItem.position?.type === 'before_character_definition' && profItem.position?.order === 9, '主角档案落在 before_character_definition / order 9');
+断言(profItem?.strategy?.type === 'constant', '主角档案 strategy.type 为 constant');
+断言(profItem?.recursion?.prevent_incoming === true && profItem?.recursion?.prevent_outgoing === true, '主角档案默认防递归');
 
 console.log('— 重复点击');
 const r2 = await setup.写入({ 名字: '阿甲', 玩家段, 起点: 'A' });

@@ -60,18 +60,91 @@ const 保留字段 = ['comment', 'name', 'key', 'keysecondary', 'constant', 'sel
   'delayUntilRecursion', 'group', 'groupOverride', 'groupWeight', 'scanDepth',
   'caseSensitive', 'matchWholeWords', 'useGroupScoring', 'sticky', 'cooldown', 'delay'];
 
+const 位置映射 = {
+  0: 'before_character_definition',
+  1: 'after_character_definition',
+  2: 'before_example_messages',
+  3: 'after_example_messages',
+  4: 'at_depth',
+  5: 'before_author_note',
+  6: 'after_author_note',
+};
+const 角色映射 = { 0: 'system', 1: 'user', 2: 'assistant' };
+const 次逻辑映射 = { 0: 'and_any', 1: 'not_all', 2: 'not_any', 3: 'and_all' };
+
+function 转新版条目(旧条目, 缺省, 强制, 内容, 名) {
+  const 合 = {};
+  保留字段.forEach((k) => { if (旧条目 && 旧条目[k] !== undefined) 合[k] = 旧条目[k]; });
+  Object.keys(缺省 || {}).forEach((k) => { if (合[k] === undefined) 合[k] = 缺省[k]; });
+  Object.assign(合, 强制 || {});
+
+  // 旧条目优先；新建时用缺省.comment，再退到调用方给的「名」
+  const 条目名 = 旧条目?.comment ?? 旧条目?.name ?? 缺省?.comment ?? 名;
+  const 启用 = 合.enabled !== undefined
+    ? Boolean(合.enabled)
+    : (合.disable !== undefined ? !合.disable : true);
+
+  let position;
+  if (合.position && typeof 合.position === 'object') {
+    position = { ...合.position };
+    if (position.order === undefined && 合.order !== undefined) position.order = Number(合.order);
+  } else {
+    const type = typeof 合.position === 'string'
+      ? 合.position
+      : (位置映射[Number(合.position)] || 'before_character_definition');
+    position = { type, order: 合.order !== undefined ? Number(合.order) : 100 };
+    if (type === 'at_depth') {
+      position.depth = 合.depth !== undefined ? Number(合.depth) : 4;
+      position.role = typeof 合.role === 'string' ? 合.role : (角色映射[Number(合.role)] || 'system');
+    }
+  }
+
+  let strategy;
+  if (合.strategy && typeof 合.strategy === 'object') {
+    strategy = { ...合.strategy };
+  } else {
+    const 主键 = Array.isArray(合.key) ? 合.key : (Array.isArray(合.keys) ? 合.keys : []);
+    const 次键 = Array.isArray(合.keysecondary) ? 合.keysecondary : [];
+    strategy = {
+      type: 合.constant ? 'constant' : 'selective',
+      keys: 主键,
+      keys_secondary: {
+        logic: typeof 合.selectiveLogic === 'string'
+          ? 合.selectiveLogic
+          : (次逻辑映射[Number(合.selectiveLogic)] || 'and_any'),
+        keys: 次键,
+      },
+      scan_depth: (合.scanDepth === null || 合.scanDepth === undefined)
+        ? 'same_as_global'
+        : Number(合.scanDepth),
+    };
+  }
+
+  const 入递归 = 合.excludeRecursion ?? 合.exclude_recursion ?? true;
+  const 出递归 = 合.preventRecursion ?? 合.prevent_recursion ?? true;
+  const 延递归 = 合.delayUntilRecursion ?? 合.delay_until_recursion ?? false;
+
+  return {
+    name: 条目名,
+    enabled: 启用,
+    content: 内容,
+    strategy,
+    position,
+    probability: 合.probability !== undefined ? Number(合.probability) : 100,
+    recursion: {
+      prevent_incoming: Boolean(入递归),
+      prevent_outgoing: Boolean(出递归),
+      delay_until: 延递归 ? (延递归 === true ? 1 : Number(延递归)) : null,
+    },
+  };
+}
+
 export async function 建条目(书, 旧条目, 内容, 缺省 = {}, 名 = '', 强制 = {}) {
-  const 新 = {};
-  保留字段.forEach((k) => { if (旧条目 && 旧条目[k] !== undefined) 新[k] = 旧条目[k]; });
-  Object.keys(缺省).forEach((k) => { if (新[k] === undefined) 新[k] = 缺省[k]; });
-  Object.assign(新, 强制);
-  // 旧条目优先；新建时用缺省.comment，再退到调用方给的「名」——
-  // 少了这一层，新建的条目会变成 comment=undefined，扫描时永远匹配不到
-  新.comment = 旧条目?.comment ?? 旧条目?.name ?? 缺省.comment ?? 名;
-  新.name = 新.comment;
-  新.content = 内容;
+  // JS-Slash-Runner createWorldbookEntries 认 WorldbookEntry 嵌套格式；
+  // 传旧版平铺字段（disable/position:0/order）会被忽略并回退到 at_depth/4/100/enabled:true
+  const 新 = 转新版条目(旧条目, 缺省, 强制, 内容, 名);
   await createWorldbookEntries(书, [新]);
-  return 新.comment;
+  return 新.name;
 }
 
 /**
