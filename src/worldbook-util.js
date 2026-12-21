@@ -54,9 +54,9 @@ export async function 改条目名(书, uid, 新名) {
   }
 }
 
-const 保留字段 = ['comment', 'name', 'key', 'keysecondary', 'constant', 'selective',
+const 保留字段 = ['comment', 'name', 'key', 'keys', 'keysecondary', 'constant', 'type', 'strategy', 'enabled', 'selective',
   'selectiveLogic', 'order', 'position', 'depth', 'role', 'probability',
-  'useProbability', 'disable', 'excludeRecursion', 'preventRecursion',
+  'useProbability', 'disable', 'recursion', 'excludeRecursion', 'preventRecursion',
   'delayUntilRecursion', 'group', 'groupOverride', 'groupWeight', 'scanDepth',
   'caseSensitive', 'matchWholeWords', 'useGroupScoring', 'sticky', 'cooldown', 'delay'];
 
@@ -99,30 +99,36 @@ function 转新版条目(旧条目, 缺省, 强制, 内容, 名) {
     }
   }
 
+  const 强制常驻 = 强制 && (强制.constant === true || 强制.type === 'constant' || 强制.strategy?.type === 'constant');
+  const 强制绿灯 = 强制 && (强制.constant === false || 强制.type === 'selective' || 强制.strategy?.type === 'selective');
   let strategy;
-  if (合.strategy && typeof 合.strategy === 'object') {
+  if (合.strategy && typeof 合.strategy === 'object' && !强制常驻 && !强制绿灯) {
     strategy = { ...合.strategy };
   } else {
-    const 主键 = Array.isArray(合.key) ? 合.key : (Array.isArray(合.keys) ? 合.keys : []);
-    const 次键 = Array.isArray(合.keysecondary) ? 合.keysecondary : [];
+    const 主键 = Array.isArray(合.key) ? 合.key : (Array.isArray(合.keys) ? 合.keys : (Array.isArray(合.strategy?.keys) ? 合.strategy.keys : []));
+    const 次键 = Array.isArray(合.keysecondary) ? 合.keysecondary : (Array.isArray(合.strategy?.keys_secondary?.keys) ? 合.strategy.keys_secondary.keys : []);
+    const 常驻 = 强制常驻
+      ? true
+      : (强制绿灯 ? false : (合.constant === true || 合.type === 'constant' || 合.strategy?.type === 'constant'));
+    const 策略类型 = 常驻 ? 'constant' : (合.type === 'vectorized' ? 'vectorized' : 'selective');
     strategy = {
-      type: 合.constant ? 'constant' : 'selective',
+      type: 策略类型,
       keys: 主键,
       keys_secondary: {
         logic: typeof 合.selectiveLogic === 'string'
           ? 合.selectiveLogic
-          : (次逻辑映射[Number(合.selectiveLogic)] || 'and_any'),
+          : (次逻辑映射[Number(合.selectiveLogic)] || 合.strategy?.keys_secondary?.logic || 'and_any'),
         keys: 次键,
       },
       scan_depth: (合.scanDepth === null || 合.scanDepth === undefined)
-        ? 'same_as_global'
+        ? (合.strategy?.scan_depth ?? 'same_as_global')
         : Number(合.scanDepth),
     };
   }
 
-  const 入递归 = 合.excludeRecursion ?? 合.exclude_recursion ?? true;
-  const 出递归 = 合.preventRecursion ?? 合.prevent_recursion ?? true;
-  const 延递归 = 合.delayUntilRecursion ?? 合.delay_until_recursion ?? false;
+  const 入递归 = 合.excludeRecursion ?? 合.exclude_recursion ?? 合.recursion?.prevent_incoming ?? true;
+  const 出递归 = 合.preventRecursion ?? 合.prevent_recursion ?? 合.recursion?.prevent_outgoing ?? true;
+  const 延递归 = 合.delayUntilRecursion ?? 合.delay_until_recursion ?? 合.recursion?.delay_until ?? false;
 
   return {
     name: 条目名,
@@ -143,7 +149,7 @@ export async function 建条目(书, 旧条目, 内容, 缺省 = {}, 名 = '', �
   // JS-Slash-Runner createWorldbookEntries 认 WorldbookEntry 嵌套格式；
   // 传旧版平铺字段（disable/position:0/order）会被忽略并回退到 at_depth/4/100/enabled:true
   const 新 = 转新版条目(旧条目, 缺省, 强制, 内容, 名);
-  await createWorldbookEntries(书, [新]);
+  await createWorldbookEntries(书, [新], { render: 'immediate' });
   return 新.name;
 }
 

@@ -135,18 +135,75 @@ function 转YAML(v, 缩进 = 0) {
    MVU 的合并是「旧值优先」（{...新, ...旧}），且每本书只初始化一次
    （initialized_lorebooks）。所以写完之后必须清空 stat_data、清掉初始化标记，
    再让 MVU 重读，否则新种子永远盖不过旧变量。 */
+async function 等Mvu(超时毫秒 = 5000) {
+  const 取 = () => {
+    try {
+      if (typeof Mvu !== 'undefined' && Mvu && typeof Mvu.reloadInitVar === 'function') return Mvu;
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window && window.parent.Mvu && typeof window.parent.Mvu.reloadInitVar === 'function') {
+        return window.parent.Mvu;
+      }
+    } catch (e) { /* 跨域忽略 */ }
+    return null;
+  };
+  const 已有 = 取();
+  if (已有) return 已有;
+  try {
+    if (typeof waitGlobalInitialized === 'function') {
+      await Promise.race([
+        waitGlobalInitialized('Mvu'),
+        new Promise((r) => setTimeout(r, 超时毫秒)),
+      ]);
+      const 后 = 取();
+      if (后) return 后;
+    }
+  } catch (e) { /* 落到轮询 */ }
+  const t0 = Date.now();
+  while (Date.now() - t0 < 超时毫秒) {
+    const m = 取();
+    if (m) return m;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  return null;
+}
+
 async function 重载初始变量(tree) {
-  const 有Mvu = (typeof Mvu !== 'undefined') && typeof Mvu.reloadInitVar === 'function';
-  if (!有Mvu) return { 跳过: true, 原因: 'Mvu 未就绪' };
-  const 楼层 = (typeof getCurrentMessageId === 'function') ? getCurrentMessageId() : 'latest';
+  const mvu = await 等Mvu(5000);
+  if (!mvu) return { 跳过: true, 原因: '等了 5 秒仍未检测到 MVU（请检查脚本「迷宫饭·MVU」是否启用或网络是否可达 jsdelivr）' };
+  const 末楼 = (typeof getLastMessageId === 'function') ? getLastMessageId() : -1;
+  const 楼层 = (末楼 >= 0)
+    ? 末楼
+    : ((typeof getCurrentMessageId === 'function') ? getCurrentMessageId() : 'latest');
   const 读 = (typeof getVariables === 'function') ? (getVariables({ type: 'message', message_id: 楼层 }) || {}) : {};
   const data = JSON.parse(JSON.stringify(读));
   data.stat_data = {};
+  data.display_data = {};
+  data.delta_data = {};
   delete data.initialized_lorebooks;
-  await Mvu.reloadInitVar(data);
+  delete data.schema;
+  const 已读 = await mvu.reloadInitVar(data);
+  if (已读 === false) {
+    return { 写入: true, 一致: false, 原因: 'Mvu.reloadInitVar 返回 false', 实: [], 期: (tree && tree.人物) ? Object.keys(tree.人物).sort() : [], 楼层 };
+  }
+  data.display_data = JSON.parse(JSON.stringify(data.stat_data || {}));
   if (typeof replaceVariables === 'function') {
     await replaceVariables(data, { type: 'message', message_id: 楼层 });
+    try {
+      const chatVar = (typeof getVariables === 'function') ? (getVariables({ type: 'chat' }) || {}) : {};
+      if (chatVar && chatVar.stat_data !== undefined) {
+        await replaceVariables(Object.assign({}, chatVar, {
+          stat_data: data.stat_data,
+          display_data: data.display_data,
+          delta_data: data.delta_data,
+          initialized_lorebooks: data.initialized_lorebooks,
+        }), { type: 'chat' });
+      }
+    } catch (e) { console.warn('[建档] 同步 chat 变量失败：', e && e.message); }
   }
+  try {
+    if (typeof setChatMessage === 'function' && typeof 楼层 === 'number' && 楼层 >= 0) {
+      await setChatMessage({}, 楼层);
+    }
+  } catch (e) { /* 刷新楼层失败不阻断 */ }
   const 后 = (typeof getVariables === 'function') ? (getVariables({ type: 'message', message_id: 楼层 }) || {}) : {};
   const 实 = (后 && 后.stat_data && 后.stat_data.人物) ? Object.keys(后.stat_data.人物).sort() : [];
   const 期 = (tree && tree.人物) ? Object.keys(tree.人物).sort() : [];
@@ -192,20 +249,26 @@ export async function 写入Initvar({ 模板, 玩家, 配置 }) {
   断言(正文.includes('<initvar>') && 正文.includes('</initvar>'), '序列化失败');
   断言(正文.length > (i.最小字节 ?? 80), '内容过短，疑似模板损坏');
 
-  // ④ 摘牌式写入
-  await 摘牌写入({ 书, 旧条目: 条目, 名, 正文, 强制: { disable: true } });
+  // ④ 摘牌式写入（initvar 锁定禁用 + 蓝灯常驻类型，MVU 仍会按 comment 读取）
+  await 摘牌写入({ 书, 旧条目: 条目, 名, 正文, 强制: { disable: true, enabled: false, constant: true, type: 'constant' } });
 
-  // ⑤ 复核唯一性
+  // ⑤ 复核唯一性（MVU pn() 只认 entry.comment，必须一并核对）
   const 复核 = await 扫条目((n) => n.toLowerCase().includes(标记));
   断言(复核.命中.length === 1, '写入后 initvar 条目数异常：' + 复核.命中.length);
-  const 回读 = String(复核.命中[0].条目.content || '');
+  const 新条 = 复核.命中[0].条目;
+  断言(String(新条.comment || '').toLowerCase().includes(标记),
+    '写入后条目缺少 comment（MVU 只读 comment，不读 name）');
+  const 回读 = String(新条.content || '');
   断言(回读.includes('<initvar>'), '写进去的内容不完整：读回里没有 <initvar>');
 
   // ⑥ 让 MVU 重读这份种子，并按模板核对人物键
   let 重载;
   try { 重载 = await 重载初始变量(tree); }
   catch (e) { throw new Error('initvar 已写入，但重载失败：' + (e?.message || e)); }
-  if (重载 && 重载.跳过) console.warn('[%s] 没有重载初始变量：%s', 配置.卡名, 重载.原因 || '');
+  if (重载 && 重载.跳过) {
+    console.warn('[%s] 没有重载初始变量：%s', 配置.卡名, 重载.原因 || '');
+    throw new Error('initvar 已写入，但 MVU 未就绪：' + (重载.原因 || ''));
+  }
   if (重载 && 重载.写入 && 重载.一致 === false) {
     throw new Error('重载后变量与模板不一致：模板人物 ' + ((重载.期 || []).join('、') || '（空）') +
       '，实际 ' + ((重载.实 || []).join('、') || '（空）'));

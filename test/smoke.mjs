@@ -9,11 +9,12 @@ import { createSetup } from '../src/setup-entry.js';
 /* ---------- 假 ST 环境 ---------- */
 
 function 造世界书() {
-  return { W: [{ uid: 1, comment: '[initvar]变量初始化', content: '<initvar>{}</initvar>', key: [] }] };
+  // 模拟 JS-Slash-Runner 旧版 getLorebookEntries：蓝灯靠 type: 'constant' 表示
+  return { W: [{ uid: 1, comment: '[initvar]变量初始化', content: '<initvar>{}</initvar>', key: [], type: 'constant', enabled: false, position: 'after_character_definition', order: 999 }] };
 }
 
 function 装环境(世界书, 选项 = {}) {
-  const 状态 = { chatVars: {}, 消息: [], 触发: 0 };
+  const 状态 = { chatVars: {}, msgVars: { 0: { stat_data: { 人物: { 旧: {} } }, display_data: { 人物: { 旧: {} } }, initialized_lorebooks: { W: [] } } }, 消息: [], 触发: 0, 刷楼: 0, 重载次数: 0, 渲染模式: null };
   globalThis.getLorebookSettings = async () => ({ selected_global_lorebooks: [] });
   globalThis.getCharLorebooks = async () => ({ primary: 'W', additional: [] });
   globalThis.getLorebookEntries = async (n) => JSON.parse(JSON.stringify(世界书[n] || []));
@@ -22,12 +23,30 @@ function 装环境(世界书, 选项 = {}) {
     if (e) Object.assign(e, x);
   });
   globalThis.deleteWorldbookEntries = async (n, p) => { 世界书[n] = 世界书[n].filter((e) => !p(e)); };
-  globalThis.createWorldbookEntries = async (n, list) => {
+  globalThis.createWorldbookEntries = async (n, list, opts) => {
     if (选项.拒绝创建) throw new Error('模拟：写入被拒');
+    状态.渲染模式 = opts?.render ?? null;
     list.forEach((e, i) => 世界书[n].push({ uid: 100 + i, comment: e.comment ?? e.name, ...e }));
   };
-  globalThis.getVariables = () => 状态.chatVars;
+  globalThis.getLastMessageId = () => 0;
+  globalThis.getCurrentMessageId = () => 0;
+  globalThis.getVariables = (opt) => (opt && opt.type === 'message') ? (状态.msgVars[opt.message_id ?? 0] || {}) : 状态.chatVars;
+  globalThis.replaceVariables = async (o, opt) => {
+    if (opt && opt.type === 'message') 状态.msgVars[opt.message_id ?? 0] = JSON.parse(JSON.stringify(o));
+    else 状态.chatVars = JSON.parse(JSON.stringify(o));
+  };
   globalThis.insertOrAssignVariables = async (o) => Object.assign(状态.chatVars, o);
+  globalThis.setChatMessage = async () => { 状态.刷楼 += 1; };
+  globalThis.Mvu = {
+    reloadInitVar: async (data) => {
+      状态.重载次数 += 1;
+      const hit = 世界书.W.find((e) => String(e.comment || '').toLowerCase().includes('[initvar]'));
+      if (!hit) return false;
+      data.stat_data = { 玩家: { 名字: '阿甲' }, 人物: {} };
+      data.initialized_lorebooks = { W: [] };
+      return true;
+    },
+  };
   globalThis.createChatMessages = async (a) => 状态.消息.push(...a);
   globalThis.triggerSlash = async () => { 状态.触发 += 1; };
   return 状态;
@@ -108,6 +127,9 @@ const r = await setup.写入({ 名字: '阿甲', 玩家段, 起点: 'A' });
 const initItem = 世界书.W.find((e) => (e.comment ?? e.name).includes('[initvar]'));
 const profItem = 世界书.W.find((e) => (e.comment ?? e.name) === '[主角档案]');
 断言(!!initItem && initItem.enabled === false, 'initvar 新版格式保持禁用（enabled: false）');
+断言(initItem?.strategy?.type === 'constant' && initItem?.position?.order === 999, 'initvar 保持蓝灯常驻（constant）与 order 999');
+断言(状态.渲染模式 === 'immediate', 'createWorldbookEntries 使用 render: immediate');
+断言(状态.重载次数 === 1 && 状态.刷楼 === 1 && 状态.msgVars[0]?.display_data?.玩家?.名字 === '阿甲', '重载调用 MVU 并同步 display_data 与楼层');
 断言(!!profItem && profItem.enabled === true && profItem.position?.type === 'before_character_definition' && profItem.position?.order === 9, '主角档案落在 before_character_definition / order 9');
 断言(profItem?.strategy?.type === 'constant', '主角档案 strategy.type 为 constant');
 断言(profItem?.recursion?.prevent_incoming === true && profItem?.recursion?.prevent_outgoing === true, '主角档案默认防递归');

@@ -477,7 +477,29 @@ export function 挂载(容器, 选项 = {}) {
     try { 模板 = typeof getvar === 'function' || typeof getChatMessages === 'function'; } catch (e) { 模板 = false; }
     置('prompt', 模板 ? 'ok' : 'no', 模板 ? '' : '没探到提示词模板（ST-Prompt-Template）：世界书里的 EJS 控制器不会渲染。');
 
-    置('mvu', 有('Mvu') ? 'ok' : '…', 有('Mvu') ? '' : '还没初始化，进正文后才会挂上；若届时报「stat_data 为空」，先关掉全局 MVU 脚本。');
+    const 取Mvu = () => {
+      try {
+        if (typeof window.Mvu !== 'undefined' && window.Mvu) return window.Mvu;
+        if (window.parent && window.parent !== window && typeof window.parent.Mvu !== 'undefined' && window.parent.Mvu) return window.parent.Mvu;
+      } catch (e) { /* 跨域忽略 */ }
+      return null;
+    };
+    if (取Mvu()) {
+      置('mvu', 'ok', '');
+    } else {
+      置('mvu', '…', '正在等待 MVU 初始化；若一直未勾上，检查脚本「迷宫饭·MVU」或先关掉全局 MVU 脚本。');
+      (async () => {
+        try {
+          if (typeof waitGlobalInitialized === 'function') {
+            await Promise.race([waitGlobalInitialized('Mvu'), new Promise((r) => setTimeout(r, 8000))]);
+          }
+        } catch (e) { /* 落到轮询 */ }
+        for (let k = 0; k < 20; k++) {
+          if (取Mvu()) { 置('mvu', 'ok', '已就绪。'); return; }
+          await new Promise((r) => setTimeout(r, 400));
+        }
+      })().catch(() => {});
+    }
 
     let 世界书 = false, 书们 = [];
     // 角色卡绑定的主/附加世界书在角色数据里，不一定是 chatMetadata.world_info
