@@ -183,9 +183,13 @@ export const 样式 = String.raw`
   .pts[data-over="1"] b{color:var(--danger)}
   .pts[data-over="1"] span:last-child{color:var(--danger)}
   @media (max-width:400px){
+    body{padding:4px}
+    .hd{padding:14px 12px 11px}
+    .hd::after{left:12px;right:12px}
+    .hd-row{font-size:12px;letter-spacing:.08em}
     .hd-title{font-size:17px}
-    .step{font-size:9.5px;letter-spacing:0}
-    .pg{padding:16px 15px 18px}
+    .step{font-size:10px;letter-spacing:0}
+    .pg{padding:14px 12px 16px}
     .opt{padding:11px 12px;gap:10px}
     .opt-n{font-size:14.5px}
   }`;
@@ -545,17 +549,39 @@ export function 挂载(容器, 选项 = {}) {
   }
   const 取宽 = (el) => (el && el.clientWidth) || 0;
 
+  function 外层窗口() {
+    try { if (window.parent && window.parent !== window) return window.parent; } catch (e) {}
+    return window;
+  }
+  function 取净宽(el) {
+    if (!el || !el.clientWidth) return 0;
+    try {
+      const cs = 外层窗口().getComputedStyle(el);
+      const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      return Math.max(0, el.clientWidth - pad);
+    } catch (e) {
+      return el.clientWidth;
+    }
+  }
+
   function 量宿主宽() {
     const 外层 = 外层文档();
+    try {
+      const fe = window.frameElement;
+      const 自文 = fe && fe.closest ? fe.closest('.mes_text') : null;
+      const 自文宽 = 取净宽(自文);
+      if (自文宽 > 0) return 自文宽;
+    } catch (e) {}
+
     const 文 = 外层.querySelector('#chat .mes_text') || 外层.querySelector('.mes_text');
-    const 文宽 = 取宽(文);
-    if (文宽 >= 300) return 文宽;
+    const 文宽 = 取净宽(文);
+    if (文宽 > 0) return 文宽;
 
     const 消息 = 外层.querySelector('#chat .mes') || 外层.querySelector('.mes');
     if (消息) {
       const 头像 = 消息.querySelector('.avatar');
       const 净 = 取宽(消息) - (头像 ? 取宽(头像) + 8 : 0);
-      if (净 >= 300) return 净;
+      if (净 > 0) return 净;
     }
 
     const 聊 = 取宽(外层.querySelector('#chat'));
@@ -565,7 +591,7 @@ export function 挂载(容器, 选项 = {}) {
       const fe = window.frameElement;
       if (fe && fe.getBoundingClientRect) {
         const w = fe.getBoundingClientRect().width;
-        if (w >= 300) return w;
+        if (w > 0) return w;
       }
     } catch (e) {}
 
@@ -586,8 +612,9 @@ export function 挂载(容器, 选项 = {}) {
       /* 经典滚动条占位；覆盖式滚动条量出来是 0，靠后面的固定净空兜底 */
       滚动 = Math.max(0, (聊.offsetWidth || 0) - (聊.clientWidth || 0));
     }
-    /* 末尾的 16 是给滚动条/圆角留的视觉净空，不然右边缘会贴到滚动条底下 */
-    const 宽 = Math.max(280, Math.min(2000, 可用 - 内边 - 滚动 - 16));
+    /* 末尾留出视觉净空，避免窄屏右边缘贴住滚动条或消息边 */
+    const 净空 = 可用 <= 360 ? 6 : 16;
+    const 宽 = Math.max(180, Math.min(2000, Math.floor(可用 - 内边 - 滚动 - 净空)));
     if (壳.dataset.w === String(宽)) return;
     壳.dataset.w = String(宽);
     壳.style.setProperty('width', 宽 + 'px', 'important');
