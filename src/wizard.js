@@ -101,6 +101,60 @@ export const 样式 = String.raw`
   :host([data-theme="dark"]) .lnk{color:#e2a832;border-bottom-color:#9e7726}
   :host([data-theme="dark"]) .lnk:hover{color:#ffd575}
   :host([data-theme="dark"]) .ar .adj{color:#e2a832}
+
+  /* ===== 沉浸模式轻量换肤（仅 data-embed="1"，原生 #0 保持原羊皮纸样式） ===== */
+  #root[data-embed="1"]{
+    --display:"Crimson Pro","Georgia","Palatino Linotype","Noto Serif SC","Source Han Serif SC",serif;
+    --paper-base:rgba(244,243,239,0.92); --paper-raised:rgba(248,247,244,0.88);
+    --paper-sunken:rgba(232,231,226,0.90); --paper-deep:rgba(29,32,36,0.14);
+    --p300:#a26e1c; --p400:#24697d; --p500:#bd1f46; --p700:#931436; --p900:#1d2024;
+    --n300:rgba(29,32,36,0.20); --n400:#7a8086; --n500:#5c6166; --n600:#4c5157;
+    --n700:#3d4146; --n800:#292d31; --n900:#1d2024;
+    --ink3:#5c6166; --jade:#2e6d48; --jade-bg:rgba(46,109,72,.10); --jade-line:rgba(46,109,72,.42);
+    --danger:#bd1f46; --danger-bg:rgba(189,31,70,.09); --danger-line:rgba(189,31,70,.42);
+    --chip-on-bg:rgba(189,31,70,.09);
+    --bar-grad:linear-gradient(90deg,#24697d,#bd1f46);
+    --card-sh:0 8px 24px -14px rgba(24,26,28,.22),0 1px 2px rgba(24,26,28,.06);
+  }
+  #root[data-embed="1"][data-theme="dark"]{
+    --paper-base:rgba(20,27,33,0.88); --paper-raised:rgba(15,21,26,0.84);
+    --paper-sunken:rgba(12,17,22,0.88); --paper-deep:rgba(242,237,225,0.14);
+    --p300:#e2a832; --p400:#35bdf2; --p500:#d6285a; --p700:#a81c45; --p900:#f2ede1;
+    --n300:rgba(242,237,225,0.22); --n400:#7c8e97; --n500:#90a0a7; --n600:#a9b4b8;
+    --n700:#c7cac4; --n800:#e4dfd3; --n900:#f2ede1;
+    --ink3:#9eb0b8; --jade:#62ba83; --jade-bg:rgba(98,186,131,.14); --jade-line:rgba(98,186,131,.45);
+    --danger:#ff7b9d; --danger-bg:rgba(214,40,90,.16); --danger-line:rgba(255,123,157,.50);
+    --chip-on-bg:rgba(214,40,90,.20);
+    --bar-grad:linear-gradient(90deg,#35bdf2,#d6285a);
+    --card-sh:0 16px 36px -18px rgba(0,0,0,.72),0 2px 6px rgba(0,0,0,.35);
+  }
+  #root[data-embed="1"].card{border-radius:0;border-top:2px solid var(--p500);box-shadow:var(--card-sh)}
+  #root[data-embed="1"] .hd::after{left:22px;right:22px;bottom:0;border-bottom:1.5px solid transparent;
+    background:linear-gradient(90deg,var(--p500) 0%,var(--p300) 32%,transparent 78%) left bottom/100% 1.5px no-repeat}
+  #root[data-embed="1"] .hd-row{font-family:var(--display);font-weight:700;letter-spacing:.18em}
+  #root[data-embed="1"] .hd-row span:first-child::before{content:"";display:inline-block;width:6px;height:6px;
+    background:var(--p500);transform:rotate(45deg);margin-right:8px;vertical-align:1px}
+  #root[data-embed="1"] .hd-title{font:900 italic 21px/1.25 var(--display);letter-spacing:.08em}
+  #root[data-embed="1"] .step[data-on="1"]{border-top-width:3px;font-weight:700;color:var(--p500)}
+  #root[data-embed="1"] .step[data-done="1"]{border-top-color:var(--p400)}
+  #root[data-embed="1"] .decl,#root[data-embed="1"] .file,#root[data-embed="1"] .arch,
+  #root[data-embed="1"] .opt,#root[data-embed="1"] .attrs,#root[data-embed="1"] .gate,
+  #root[data-embed="1"] .txt,#root[data-embed="1"] .chip,#root[data-embed="1"] .btn{border-radius:0}
+  #root[data-embed="1"] .decl{border-left:2.5px solid var(--p400)}
+  #root[data-embed="1"] .decl h4{color:var(--p400);font-family:var(--display);letter-spacing:.1em}
+  #root[data-embed="1"] .chip[aria-pressed="true"]{background:var(--chip-on-bg);border-color:var(--p500);color:var(--p900);font-weight:700}
+  #root[data-embed="1"] .bar i{background:var(--bar-grad)}
+  #root[data-embed="1"] .opt{border-left:3px solid var(--p500)}
+  #root[data-embed="1"] .btn[data-v="main"]{
+    border:0;background:var(--p500);color:#fff8f5;padding:9px 20px;font-weight:700;
+    clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);
+  }
+  #root[data-embed="1"] .btn[data-v="main"]:hover{background:var(--p700);color:#fff}
+  #root[data-embed="1"] .btn[data-v="main"]:disabled{clip-path:none}
+  #root[data-embed="1"] .lnk{color:var(--p400);border-bottom-color:var(--p400)}
+  #root[data-embed="1"] .ar .adj{color:var(--p300)}
+  #root[data-embed="1"] .who{border-radius:0;border-left:3px solid var(--jade)}
+  #root[data-embed="1"] .pg-h{font:800 15px/1.35 var(--display);letter-spacing:.1em}
   .btn[data-v="danger"]{border-color:var(--danger-line);color:var(--danger);background:var(--danger-bg)}
   .btn:disabled{opacity:.42;cursor:not-allowed}
   .btn:disabled:hover{border-color:var(--n300);color:var(--n800)}
@@ -446,6 +500,11 @@ export function 挂载(容器, 选项 = {}) {
     if (r) r.setAttribute('data-theme', v);
   }
   if (选项.主题) 设定主题(选项.主题);
+  if (内嵌) {
+    try { 容器.setAttribute('data-embed', '1'); } catch (e) {}
+    const r = 取('root');
+    if (r) r.setAttribute('data-embed', '1');
+  }
 
   根.querySelectorAll('[data-fill]').forEach((el) => {
     const k = el.getAttribute('data-fill');
