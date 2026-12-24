@@ -10,7 +10,7 @@
 // ============================================================
 
 export const 样式 = String.raw`
-  :root{
+  :host,:root{
     --paper-base:#f3e8d2; --paper-raised:#f9f1df; --paper-sunken:#e8d9bd; --paper-deep:#dcc9a5;
     --p300:#d8be79; --p400:#ba8e4a; --p500:#8c5a2b; --p700:#743e1d; --p900:#5c250f;
     --n300:#c8c3b1; --n400:#aca391; --n500:#8f8270; --n600:#796a5c; --n700:#625349; --n800:#4c3c35; --n900:#352722;
@@ -20,9 +20,17 @@ export const 样式 = String.raw`
     --serif:"Noto Serif SC","Source Han Serif SC","Songti SC",SimSun,serif;
     --sans:-apple-system,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
   }
+  :host([data-theme="dark"]),#root[data-theme="dark"]{
+    --paper-base:#172128; --paper-raised:#131b21; --paper-sunken:#0f161b; --paper-deep:#26343e;
+    --p300:#9e7726; --p400:#e2a832; --p500:#d6285a; --p700:#a81c45; --p900:#f2ede1;
+    --n300:rgba(242,237,225,.24); --n400:#7c8e97; --n500:#90a0a7; --n600:#a9b4b8; --n700:#c7cac4; --n800:#e4dfd3; --n900:#f2ede1;
+    --ink3:#9eb0b8; --jade:#62ba83; --jade-bg:rgba(98,186,131,.14); --jade-line:rgba(98,186,131,.45);
+    --danger:#ff7b9d; --danger-bg:rgba(214,40,90,.16); --danger-line:rgba(255,123,157,.5);
+  }
+  :host{display:block;width:100%;font-family:var(--sans);color:var(--n900)}
   *{box-sizing:border-box;margin:0;padding:0}
   body{margin:0;background:#e6dcc8;padding:14px;font-family:var(--sans);color:var(--n900);display:block}
-  #root{width:100%;margin:0 auto}
+  #root{width:100%;margin:0 auto;font-family:var(--sans);color:var(--n900)}
 
   /* 预览条（真机不存在） */
   .demo{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:14px;font:14px var(--mono);color:#7a6a54}
@@ -87,6 +95,12 @@ export const 样式 = String.raw`
   .btn:hover{border-color:var(--p400);color:var(--p700)}
   .btn[data-v="main"]{background:var(--p500);border-color:var(--p700);color:var(--paper-raised);font-weight:600}
   .btn[data-v="main"]:hover{background:var(--p700);color:#fff}
+  :host([data-theme="dark"]) .btn[data-v="main"]{color:#fff8f5}
+  :host([data-theme="dark"]) .started-line{color:#a8e5be;background:rgba(98,186,131,.14);border-color:rgba(98,186,131,.45)}
+  :host([data-theme="dark"]) .started-line .dot{background:#62ba83}
+  :host([data-theme="dark"]) .lnk{color:#e2a832;border-bottom-color:#9e7726}
+  :host([data-theme="dark"]) .lnk:hover{color:#ffd575}
+  :host([data-theme="dark"]) .ar .adj{color:#e2a832}
   .btn[data-v="danger"]{border-color:var(--danger-line);color:var(--danger);background:var(--danger-bg)}
   .btn:disabled{opacity:.42;cursor:not-allowed}
   .btn:disabled:hover{border-color:var(--n300);color:var(--n800)}
@@ -389,7 +403,11 @@ export function 挂载(容器, 选项 = {}) {
   const 向导 = 配置.向导 || {};
   const 写入 = 选项.写入 || null;
   const 技能包 = 向导.技能包 || {};
-  const 取 = (id) => 容器.querySelector('#' + id);
+  const 用影子 = !!(选项.影子根 && typeof 容器.attachShadow === 'function');
+  const 根 = 用影子 ? (容器.shadowRoot || 容器.attachShadow({ mode: 'open' })) : 容器;
+  const 文档 = 选项.文档 || 容器.ownerDocument || document;
+  const 内嵌 = !!选项.内嵌;
+  const 取 = (id) => 根.querySelector('#' + id);
 
   /* 选项槽：引擎只认槽名（race/job/life/side），标签、说明、选项都从配置来 */
   const 槽表 = {};
@@ -408,19 +426,32 @@ export function 挂载(容器, 选项 = {}) {
   /* 额外文本字段：0 或 1 个，写进 config 指定的变量路径 */
   const 额外 = (向导.额外字段 || [])[0] || null;
 
-  if (!容器.querySelector('#mf-setup-style')) {
-    const st = document.createElement('style');
+  if (用影子) 根.innerHTML = '';
+  if (!根.querySelector('#mf-setup-style')) {
+    const st = 文档.createElement('style');
     st.id = 'mf-setup-style';
     st.textContent = 样式;
-    容器.appendChild(st);
+    根.appendChild(st);
   }
 
-  容器.innerHTML += 结构;
-  容器.querySelectorAll('[data-fill]').forEach((el) => {
+  const 包装 = 文档.createElement('div');
+  包装.className = 'mf-setup-body';
+  包装.innerHTML = 结构;
+  根.appendChild(包装);
+
+  function 设定主题(t) {
+    const v = t === 'dark' ? 'dark' : 'light';
+    try { 容器.setAttribute('data-theme', v); } catch (e) {}
+    const r = 取('root');
+    if (r) r.setAttribute('data-theme', v);
+  }
+  if (选项.主题) 设定主题(选项.主题);
+
+  根.querySelectorAll('[data-fill]').forEach((el) => {
     const k = el.getAttribute('data-fill');
     el.textContent = (k === '卡名' ? 配置.卡名 : 向导[k]) || '';
   });
-  if (!选项.预览) 容器.querySelectorAll('[data-demo]').forEach((el) => { el.style.display = 'none'; });
+  if (!选项.预览) 根.querySelectorAll('[data-demo]').forEach((el) => { el.style.display = 'none'; });
   if (向导.说明) 取('form-note').textContent = 向导.说明;
 
   ['race', 'job', 'life', 'side'].forEach((k) => {
@@ -447,7 +478,7 @@ export function 挂载(容器, 选项 = {}) {
     if (额外.最大长度) 取('desire').setAttribute('maxlength', 额外.最大长度);
   }
 
-  const 起点箱 = 容器.querySelector('#opt-box');
+  const 起点箱 = 根.querySelector('#opt-box');
   if (起点箱) {
     起点箱.innerHTML = (向导.起点 || []).map((x) => {
       const 禁 = x.禁用 ? ' data-off="1"' : '';
@@ -462,13 +493,13 @@ export function 挂载(容器, 选项 = {}) {
   /* 运行环境：能探的都真探，探不到的标「需自查」，不摆样子 */
   async function 探测环境() {
     const 置 = (键, 状态, 说明) => {
-      const 块 = 容器.querySelector('[data-chk="' + 键 + '"]');
+      const 块 = 根.querySelector('[data-chk="' + 键 + '"]');
       if (!块) return;
       const 标 = 块.querySelector('.mk');
       if (标) { 标.setAttribute('data-s', 状态); 标.textContent = 状态 === 'ok' ? '√' : (状态 === 'no' ? '×' : '…'); }
       if (说明) {
         let d = 块.querySelector('.chk-d');
-        if (!d) { d = document.createElement('div'); d.className = 'chk-d'; 块.querySelector('.chk-t').appendChild(d); }
+        if (!d) { d = 文档.createElement('div'); d.className = 'chk-d'; 块.querySelector('.chk-t').appendChild(d); }
         d.textContent = 说明;
       }
     };
@@ -530,7 +561,7 @@ export function 挂载(容器, 选项 = {}) {
     置('extra', '…', '这一项脚本探不到：请自行确认「额外模型解析」已开。');
   }
 
-  const 声明箱 = 容器.querySelector('#decl-box');
+  const 声明箱 = 根.querySelector('#decl-box');
   if (声明箱) {
     声明箱.innerHTML = (向导.声明 || []).map((段) => (
       '<div class="decl"><h4>' + 段.h + '</h4>' +
@@ -621,24 +652,30 @@ export function 挂载(容器, 选项 = {}) {
     壳.style.setProperty('max-width', 宽 + 'px', 'important');
   }
 
-  [0, 120, 500, 1200].forEach((ms) => setTimeout(适配宽度, ms));
-  window.addEventListener('resize', 适配宽度);
-  try { window.parent.addEventListener('resize', 适配宽度); } catch (e) {}
-  try {
-    const 外层 = 外层文档();
-    if ('ResizeObserver' in window) {
-      const 观 = new ResizeObserver(适配宽度);
-      ['#chat', '#chat .mes_text', '.mes'].forEach((sel) => {
-        const el = 外层.querySelector(sel);
-        if (el) 观.observe(el);
-      });
-    }
-  } catch (e) {}
-  /* 兜底轮询：宿主改布局不一定触发上面任何事件；数据没变时只做一次比较。 */
-  const 轮询 = setInterval(() => {
-    if (!document.body || !document.body.contains(容器)) { clearInterval(轮询); return; }
-    适配宽度();
-  }, 400);
+  let 宽定时器们 = [];
+  let 轮询 = 0;
+  let 宽观察 = null;
+  let 销毁已执行 = false;
+  if (!内嵌) {
+    宽定时器们 = [0, 120, 500, 1200].map((ms) => setTimeout(适配宽度, ms));
+    window.addEventListener('resize', 适配宽度);
+    try { window.parent.addEventListener('resize', 适配宽度); } catch (e) {}
+    try {
+      const 外层 = 外层文档();
+      if ('ResizeObserver' in window) {
+        宽观察 = new ResizeObserver(适配宽度);
+        ['#chat', '#chat .mes_text', '.mes'].forEach((sel) => {
+          const el = 外层.querySelector(sel);
+          if (el) 宽观察.observe(el);
+        });
+      }
+    } catch (e) {}
+    /* 兜底轮询：宿主改布局不一定触发上面任何事件；数据没变时只做一次比较。 */
+    轮询 = setInterval(() => {
+      if (销毁已执行 || !文档.body || !文档.body.contains(容器)) { clearInterval(轮询); 轮询 = 0; return; }
+      适配宽度();
+    }, 400);
+  }
 
 
   var 当前档案 = null;   // { name, 玩家段 }
@@ -747,16 +784,16 @@ export function 挂载(容器, 选项 = {}) {
   }
 
   var root = 取('root');
-  var pgs = 容器.querySelectorAll('.pg');
-  var steps = 容器.querySelectorAll('.step');
-  var demoBtns = 容器.querySelectorAll('.demo button');
+  var pgs = 根.querySelectorAll('.pg');
+  var steps = 根.querySelectorAll('.step');
+  var demoBtns = 根.querySelectorAll('.demo button');
 
   /* ---------- 渲染 ---------- */
   function chips(el, list, cur, on){
     el.innerHTML = '';
     list.forEach(function(v){
       var n = Array.isArray(v) ? v[0] : v;
-      var b = document.createElement('button');
+      var b = 文档.createElement('button');
       b.type = 'button'; b.className = 'chip'; b.textContent = n;
       b.setAttribute('aria-pressed', n === cur ? 'true' : 'false');
       b.onclick = function(){ on(n); };
@@ -787,7 +824,7 @@ export function 挂载(容器, 选项 = {}) {
     var box = 取('attrs');
     box.innerHTML = '';
     st.attrs.forEach(function(v, i){
-      var row = document.createElement('div'); row.className = 'ar';
+      var row = 文档.createElement('div'); row.className = 'ar';
       var 修 = 种族修正()[i] || 0;
       var 终 = Math.max(5, Math.min(95, v + 修));
       row.innerHTML = '<span>' + 属性键[i] + '</span>' +
@@ -818,7 +855,7 @@ export function 挂载(容器, 选项 = {}) {
     var 属性串 = 属性键.map(function (k) { return 属[k]; }).join(' / ');
     var 技 = 读取路径(段, c.技能字段) || [];
     var 额外值 = 额外 ? (读取路径(段, 额外.字段) || '') : '';
-    var d = document.createElement('div'); d.className = 'arch';
+    var d = 文档.createElement('div'); d.className = 'arch';
     d.innerHTML =
       '<span class="arch-m">' + 当前档案.name.charAt(0) + '</span>' +
       '<span class="arch-t"><span class="arch-n">' + 当前档案.name + '</span>' +
@@ -847,11 +884,11 @@ export function 挂载(容器, 选项 = {}) {
   var toastWrap = null;
   function toast(文字, 类型) {
     if (!toastWrap) {
-      toastWrap = document.createElement('div');
+      toastWrap = 文档.createElement('div');
       toastWrap.className = 'toast-wrap';
-      容器.appendChild(toastWrap);
+      根.appendChild(toastWrap);
     }
-    var el = document.createElement('div');
+    var el = 文档.createElement('div');
     el.className = 'toast';
     if (类型 === 'err') el.setAttribute('data-err', '1');
     el.textContent = 文字;
@@ -922,7 +959,7 @@ export function 挂载(容器, 选项 = {}) {
     }
   }
 
-  容器.addEventListener('click', function(e){
+  function 点击处理(e){
     var t;
     if ((t = e.target.closest('[data-go]'))) { go(+t.dataset.go); return; }
     if ((t = e.target.closest('[data-back]'))) { go(+t.dataset.back); return; }
@@ -953,7 +990,8 @@ export function 挂载(容器, 选项 = {}) {
     if ((t = e.target.closest('.opt'))) {
       开始游戏(t.dataset.opt);
     }
-  });
+  }
+  根.addEventListener('click', 点击处理);
 
   var agree = 取('agree'), next0 = 取('btn-next-0');
   agree.addEventListener('change', function(){
@@ -994,11 +1032,29 @@ export function 挂载(容器, 选项 = {}) {
     go(4);
   };
 
-  document.addEventListener('input', function(e){
-    if (e.target.id === 'name') st.name = e.target.value;
-  });
+  function 输入处理(e){
+    if (e.target && e.target.id === 'name') st.name = e.target.value;
+  }
+  根.addEventListener('input', 输入处理);
 
   renderRaces(); renderJobs(); renderAttrs(); renderArchives();
 
-  return { 销毁() { 容器.innerHTML = ''; } };
+  return {
+    设定主题,
+    销毁() {
+      if (销毁已执行) return;
+      销毁已执行 = true;
+      宽定时器们.forEach((id) => clearTimeout(id));
+      宽定时器们 = [];
+      if (轮询) { clearInterval(轮询); 轮询 = 0; }
+      if (宽观察) { try { 宽观察.disconnect(); } catch (e) {} 宽观察 = null; }
+      if (!内嵌) {
+        try { window.removeEventListener('resize', 适配宽度); } catch (e) {}
+        try { window.parent.removeEventListener('resize', 适配宽度); } catch (e) {}
+      }
+      try { 根.removeEventListener('click', 点击处理); } catch (e) {}
+      try { 根.removeEventListener('input', 输入处理); } catch (e) {}
+      根.innerHTML = '';
+    },
+  };
 }

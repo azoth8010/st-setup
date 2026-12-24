@@ -19,19 +19,101 @@ function 找挂载点() {
   return document.getElementById(挂载点ID);
 }
 
-function 启动(容器) {
+function 找宿主窗() {
+  try {
+    if (window.parent && window.parent !== window && window.parent.document) return window.parent;
+  } catch (e) { /* 跨域退回自身 */ }
+  return window;
+}
+
+function 挂模式衔接条(容器) {
+  容器.addEventListener('setup:done', function () {
+    try {
+      if (容器.querySelector('.mf-mode-pick')) return;
+      const 条 = document.createElement('div');
+      条.className = 'mf-mode-pick';
+      条.style.cssText = 'margin:10px 0 0;padding:10px 12px;border:1px solid #c9b998;'
+        + 'background:#f7f1e3;color:#2f261e;display:flex;flex-wrap:wrap;'
+        + 'align-items:center;justify-content:space-between;gap:8px;'
+        + 'font:13px/1.5 -apple-system,"PingFang SC","Noto Sans SC",sans-serif';
+
+      const 文 = document.createElement('span');
+      文.textContent = '建档已完成，选择接下来的阅读界面：';
+      条.appendChild(文);
+
+      const 组 = document.createElement('span');
+      组.style.cssText = 'display:inline-flex;gap:8px;flex-wrap:wrap';
+
+      const 留 = document.createElement('button');
+      留.type = 'button';
+      留.textContent = '继续原生界面';
+      留.style.cssText = 'padding:5px 11px;border:1px solid #9f8d6f;background:transparent;'
+        + 'color:#3d3227;font:600 12.5px/1.2 sans-serif;cursor:pointer';
+      留.addEventListener('click', function () {
+        if (条.parentNode) 条.parentNode.removeChild(条);
+      });
+
+      const 进 = document.createElement('button');
+      进.type = 'button';
+      进.textContent = '进入沉浸模式 →';
+      进.style.cssText = 'padding:5px 12px;border:0;background:#bd1f46;color:#fff8f5;'
+        + 'font:700 12.5px/1.2 sans-serif;cursor:pointer';
+      进.addEventListener('click', function () {
+        const 宿主 = 找宿主窗();
+        try { 宿主.localStorage.setItem('dmk:mode', 'immersion'); } catch (e) { /* 忽略 */ }
+        try {
+          if (宿主.__DMK_SHELL__ && typeof 宿主.__DMK_SHELL__.进入沉浸 === 'function') {
+            宿主.__DMK_SHELL__.进入沉浸();
+            return;
+          }
+        } catch (e) { /* 忽略 */ }
+        文.textContent = '已记住沉浸模式偏好；若未自动切换，请点右侧面板顶部的「沉浸」。';
+      });
+
+      组.appendChild(留);
+      组.appendChild(进);
+      条.appendChild(组);
+      容器.appendChild(条);
+    } catch (e) {
+      console.warn('[迷宫饭·向导] 挂载模式衔接条失败', e && e.message);
+    }
+  });
+}
+
+export function 挂载迷宫饭向导(目标容器, 选项 = {}) {
+  if (!目标容器) return null;
+  if (!选项.内嵌) 挂模式衔接条(目标容器);
   const setup = createSetup({ 配置, 模板, 模板版本 });
-  挂载(容器, {
+  return 挂载(目标容器, {
     配置,
+    影子根: !!选项.影子根,
+    内嵌: !!选项.内嵌,
+    主题: 选项.主题 || '',
+    文档: 选项.文档 || 目标容器.ownerDocument || document,
+    预览: !!选项.预览,
     写入: async (载荷) => {
       const 结果 = await setup.写入(载荷);
-      // 写完之后把首楼换成一句「已开始」，免得玩家再点
-      容器.dispatchEvent(new CustomEvent('setup:done', { detail: 结果, bubbles: true }));
+      // 写完之后通知外层（原生显示衔接条；沉浸显示确认并等待首楼正文）
+      目标容器.dispatchEvent(new CustomEvent('setup:done', { detail: 结果, bubbles: true }));
       return 结果;
     },
   });
 }
 
+function 注册宿主入口() {
+  try {
+    const 宿主 = 找宿主窗();
+    宿主.__DMK_SETUP_LOADER__ = { 版本: 模板版本, 挂载: 挂载迷宫饭向导 };
+    try { 宿主.dispatchEvent(new (宿主.Event || Event)('dmk-setup-ready')); } catch (e) {}
+  } catch (e) { /* 跨域忽略 */ }
+}
+
+function 启动(容器) {
+  注册宿主入口();
+  挂载迷宫饭向导(容器, { 内嵌: false });
+}
+
+注册宿主入口();
 const 容器 = 找挂载点();
 if (容器) {
   启动(容器);
