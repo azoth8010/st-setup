@@ -900,6 +900,15 @@ export function 挂载(容器, 选项 = {}) {
     取('pts-warn').textContent = over ? ('超出 ' + (t - 属性合计) + ' 点') : '';
     取('btn-save').disabled = over;
   }
+  function 逃逸HTML(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function renderArchives(){
     var box = 取('arch-list');
     box.innerHTML = '';
@@ -916,11 +925,11 @@ export function 挂载(容器, 选项 = {}) {
     var 额外值 = 额外 ? (读取路径(段, 额外.字段) || '') : '';
     var d = 文档.createElement('div'); d.className = 'arch';
     d.innerHTML =
-      '<span class="arch-m">' + 当前档案.name.charAt(0) + '</span>' +
-      '<span class="arch-t"><span class="arch-n">' + 当前档案.name + '</span>' +
-      '<span class="arch-d">' + 槽串 + ' · ' + 属性串 + '</span>' +
+      '<span class="arch-m">' + 逃逸HTML(当前档案.name.charAt(0)) + '</span>' +
+      '<span class="arch-t"><span class="arch-n">' + 逃逸HTML(当前档案.name) + '</span>' +
+      '<span class="arch-d">' + 逃逸HTML(槽串 + ' · ' + 属性串) + '</span>' +
       '<span class="arch-d">技能 ' + 技.length + ' 项' +
-      (额外值 ? '　「' + 额外值 + '」' : '') + '</span></span>' +
+      (额外值 ? '　「' + 逃逸HTML(额外值) + '」' : '') + '</span></span>' +
       '<span class="arch-b"><button class="mini" data-edit="1">改</button></span>';
     box.appendChild(d);
   }
@@ -990,8 +999,8 @@ export function 挂载(容器, 选项 = {}) {
       var box = 取('started-box');
       box.hidden = false;
       box.className = 'started-line';
-      box.innerHTML = '<span class="dot"></span>已开始 · <b>' + 名 + '</b> · ' + 场 +
-        (结果 && 结果.书 ? '<span style="margin-left:8px;opacity:.6">' + 结果.书 + '</span>' : '') +
+      box.innerHTML = '<span class="dot"></span>已开始 · <b>' + 逃逸HTML(名) + '</b> · ' + 逃逸HTML(场) +
+        (结果 && 结果.书 ? '<span style="margin-left:8px;opacity:.6">' + 逃逸HTML(结果.书) + '</span>' : '') +
         (结果 ? '' : '<span style="margin-left:auto;opacity:.6">演示态</span>');
 
       if (结果) {
@@ -1025,9 +1034,9 @@ export function 挂载(容器, 选项 = {}) {
 
     if ((t = e.target.closest('[data-a]'))) {
       var i = +t.dataset.a, d = +t.dataset.d, nv = st.attrs[i] + d;
-      if (nv < 30 || nv > 70) return;
+      if (nv < 单项界[0] || nv > 单项界[1]) return;
       var t2 = total() + d;
-      if (t2 > 300) return;
+      if (t2 > 属性合计) return;
       st.attrs[i] = nv; st.dirty = 1;
       renderAttrs();
       return;
@@ -1059,7 +1068,7 @@ export function 挂载(容器, 选项 = {}) {
   });
 
   取('btn-new').onclick = function(){
-    st = { race:'长身人', job:'游侠', life:'不选', name:'', attrs:[50,50,50,50,50,50], editing:-1 };
+    st = { race:'长身人', job:'游侠', life:'不选', side:'不选', name:'', desire:'', attrs:[50,50,50,50,50,50], editing:-1 };
     var ni = 取('name');
     ni.value = ''; ni.disabled = false;
     取('desire').value = '';
