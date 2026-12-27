@@ -62,13 +62,14 @@ const 句柄2 = 挂载(容器, { 配置 });
 断言(容器.querySelector('#arch-list .arch-n')?.textContent === '<img src=x onerror=1>', '档案名原文保留');
 句柄2.销毁();
 
-// 回归：原生向导顶部显示沉浸提示条且可一键切换，沉浸内嵌模式不显示
+// 回归：原生向导顶部显示沉浸提示条且可一键切换，并清掉加载占位提示；沉浸内嵌模式不显示
 const { 挂载迷宫饭向导 } = await import('../cards/manfan/app.js');
-容器.innerHTML = '';
+容器.innerHTML = '<p>正在载入建档向导…</p>';
 let 进入沉浸次数 = 0;
 window.__DMK_SHELL__ = { 进入沉浸: () => { 进入沉浸次数++; } };
 const 句柄3 = 挂载迷宫饭向导(容器, { 内嵌: false, 预览: true });
 const 顶条 = 容器.querySelector('.mf-im-tip');
+断言(!容器.textContent.includes('正在载入建档向导'), '原生向导挂载后清除加载占位提示');
 断言(!!顶条 && 容器.firstElementChild === 顶条 && 顶条.textContent.includes('全屏沉浸模式'), '原生首楼顶部显示沉浸模式提示条');
 点(顶条.querySelector('.mf-im-tip-go'));
 断言(进入沉浸次数 === 1, '点击「切到沉浸模式 →」调用宿主进入沉浸()');

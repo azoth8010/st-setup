@@ -480,7 +480,7 @@ export function 挂载(容器, 选项 = {}) {
   /* 额外文本字段：0 或 1 个，写进 config 指定的变量路径 */
   const 额外 = (向导.额外字段 || [])[0] || null;
 
-  if (用影子) 根.innerHTML = '';
+  根.innerHTML = '';
   if (!根.querySelector('#mf-setup-style')) {
     const st = 文档.createElement('style');
     st.id = 'mf-setup-style';
