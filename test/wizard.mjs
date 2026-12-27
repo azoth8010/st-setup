@@ -9,6 +9,7 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.CustomEvent = dom.window.CustomEvent;
 globalThis.Event = dom.window.Event;
+globalThis.getComputedStyle = dom.window.getComputedStyle;
 globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
 
 const 配置 = {

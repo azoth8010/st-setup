@@ -46,11 +46,24 @@ preview/
 ├── index.html            通用预览页：?config=../cards/<卡>/config.js
 └── boot.js               挂载 + 假写入 + 打印载荷
 
+scripts/
+└── build.mjs             esbuild 单文件打包与 dist/manifest.json 生成
+
+dist/
+├── manfan.bundle.js      迷宫饭建档入口单文件 ESM 打包产物
+└── manifest.json         SHA-256 与 templateVersion 校验清单
+
+.github/workflows/ci.yml  GitHub Actions 自动构建与测试
+
 test/
 ├── smoke.mjs             最小配置的引擎冒烟测试
 ├── wizard.mjs            向导外壳的 DOM 测试
 └── wizard-manfan.mjs     用真实卡的配置挂载一次
 ```
+
+### Shadow DOM 内嵌模式（v1.1.0）
+
+`cards/manfan/app.js` 启动时会在宿主窗注册 `window.__DMK_SETUP_LOADER__` 并派发 `dmk-setup-ready`。沉浸模式可直接调用 `挂载(容器, { 影子根: true, 内嵌: true, 主题 })`，在 Shadow DOM 中挂载带 `data-embed="1"` 轻量换肤的向导（不影响原生 `#0` 羊皮纸外观），日 / 夜主题实时同步，建档完成后派发 `setup:done` 并自动退场。
 
 ---
 
@@ -147,13 +160,15 @@ MVU 扫的是**所有全局书 + 角色主书 + 附加书**里 comment 含 `[ini
 
 ---
 
-## 测试
+## 构建与测试
 
 ```bash
-node test/smoke.mjs
+npm run build   # 生成 dist/manfan.bundle.js 与 dist/manifest.json（无本地 node_modules 时回退 .test-deps/dmk-test）
+npm test        # 依次运行 smoke.mjs + wizard.mjs + wizard-manfan.mjs
+node --check dist/manfan.bundle.js
 ```
 
-用一套最小配置（两个节点、两个里程碑）跑完整链路：写入、单条目、派生、越权拦截、未知起点、重复点击、失败回滚。
+`.github/workflows/ci.yml` 会在每次推送或 PR 到 `main` 时自动执行构建、测试与 `manifest.json` SHA-256 校验。
 
 ---
 
