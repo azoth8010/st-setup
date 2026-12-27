@@ -62,5 +62,22 @@ const 句柄2 = 挂载(容器, { 配置 });
 断言(容器.querySelector('#arch-list .arch-n')?.textContent === '<img src=x onerror=1>', '档案名原文保留');
 句柄2.销毁();
 
+// 回归：原生向导顶部显示沉浸提示条且可一键切换，沉浸内嵌模式不显示
+const { 挂载迷宫饭向导 } = await import('../cards/manfan/app.js');
+容器.innerHTML = '';
+let 进入沉浸次数 = 0;
+window.__DMK_SHELL__ = { 进入沉浸: () => { 进入沉浸次数++; } };
+const 句柄3 = 挂载迷宫饭向导(容器, { 内嵌: false, 预览: true });
+const 顶条 = 容器.querySelector('.mf-im-tip');
+断言(!!顶条 && 容器.firstElementChild === 顶条 && 顶条.textContent.includes('全屏沉浸模式'), '原生首楼顶部显示沉浸模式提示条');
+点(顶条.querySelector('.mf-im-tip-go'));
+断言(进入沉浸次数 === 1, '点击「切到沉浸模式 →」调用宿主进入沉浸()');
+句柄3.销毁();
+
+容器.innerHTML = '';
+const 句柄4 = 挂载迷宫饭向导(容器, { 内嵌: true, 预览: true });
+断言(!容器.querySelector('.mf-im-tip'), '沉浸内嵌模式不显示顶部沉浸提示条');
+句柄4.销毁();
+
 console.log('\n通过 %d，失败 %d', 通过, 失败);
 process.exit(失败 ? 1 : 0);

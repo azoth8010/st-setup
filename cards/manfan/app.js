@@ -80,11 +80,66 @@ function 挂模式衔接条(容器) {
   });
 }
 
+function 挂顶部沉浸提示条(容器) {
+  try {
+    if (!容器 || 容器.querySelector('.mf-im-tip')) return;
+    const 条 = document.createElement('div');
+    条.className = 'mf-im-tip';
+    条.style.cssText = 'margin:0 0 10px;padding:9px 12px;border:1px solid #d8be79;'
+      + 'background:#f9f1df;color:#352722;display:flex;flex-wrap:wrap;'
+      + 'align-items:center;justify-content:space-between;gap:8px;'
+      + 'font:13px/1.5 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;border-radius:3px';
+
+    const 文 = document.createElement('span');
+    文.style.cssText = 'flex:1 1 220px;min-width:0';
+    文.textContent = '本卡支持全屏沉浸模式（随时可点屏幕右侧悬浮锅图标 → 顶部「沉浸」切换）';
+    条.appendChild(文);
+
+    const 组 = document.createElement('span');
+    组.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex:0 0 auto';
+
+    const 进 = document.createElement('button');
+    进.type = 'button';
+    进.className = 'mf-im-tip-go';
+    进.textContent = '切到沉浸模式 →';
+    进.style.cssText = 'padding:5px 12px;border:0;background:#bd1f46;color:#fff8f5;'
+      + 'font:700 12.5px/1.2 sans-serif;cursor:pointer;white-space:nowrap;border-radius:2px';
+    进.addEventListener('click', function () {
+      const 宿主 = 找宿主窗();
+      try { 宿主.localStorage.setItem('dmk:mode', 'immersion'); } catch (e) { /* 忽略 */ }
+      try {
+        if (宿主.__DMK_SHELL__ && typeof 宿主.__DMK_SHELL__.进入沉浸 === 'function') {
+          宿主.__DMK_SHELL__.进入沉浸();
+          return;
+        }
+      } catch (e) { /* 忽略 */ }
+      文.textContent = '已记住沉浸模式偏好；若未自动切换，请点右侧悬浮锅图标 → 顶部「沉浸」。';
+    });
+
+    const 关 = document.createElement('button');
+    关.type = 'button';
+    关.setAttribute('aria-label', '关闭提示');
+    关.textContent = '×';
+    关.style.cssText = 'width:26px;height:26px;padding:0;border:1px solid #c8c3b1;'
+      + 'background:transparent;color:#625349;font:15px/1 sans-serif;cursor:pointer;border-radius:2px';
+    关.addEventListener('click', function () {
+      if (条.parentNode) 条.parentNode.removeChild(条);
+    });
+
+    组.appendChild(进);
+    组.appendChild(关);
+    条.appendChild(组);
+    容器.insertBefore(条, 容器.firstChild || null);
+  } catch (e) {
+    console.warn('[迷宫饭·向导] 挂载顶部沉浸提示条失败', e && e.message);
+  }
+}
+
 export function 挂载迷宫饭向导(目标容器, 选项 = {}) {
   if (!目标容器) return null;
   if (!选项.内嵌) 挂模式衔接条(目标容器);
   const setup = createSetup({ 配置, 模板, 模板版本 });
-  return 挂载(目标容器, {
+  const 句柄 = 挂载(目标容器, {
     配置,
     影子根: !!选项.影子根,
     内嵌: !!选项.内嵌,
@@ -98,6 +153,8 @@ export function 挂载迷宫饭向导(目标容器, 选项 = {}) {
       return 结果;
     },
   });
+  if (!选项.内嵌) 挂顶部沉浸提示条(目标容器);
+  return 句柄;
 }
 
 function 注册宿主入口() {
