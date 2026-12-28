@@ -53,10 +53,14 @@ const builtAt = (prevManifest && prevManifest.artifacts && prevManifest.artifact
   ? prevManifest.builtAt
   : Date.now();
 
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const version = String(pkg.version || '').trim();
+if (!version) throw new Error('package.json 缺少 version 字段');
+
 const manifest = {
   schema: 1,
   repo: 'azoth8010/st-setup',
-  version: '1.1.0',
+  version,
   templateVersion,
   builtAt,
   artifacts: {
