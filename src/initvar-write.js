@@ -278,6 +278,66 @@ export async function 写入Initvar({ 模板, 玩家, 配置 }) {
   return { 书, 条目名: 名, 字节数: 正文.length, 已备份, 树: tree, 重载 };
 }
 
+export async function 切换并重载预制开场({ swipeId }) {
+  const idx = Number(swipeId);
+  断言(Number.isInteger(idx) && idx >= 1, '无效的预制开场 swipeId：' + swipeId);
+
+  // ① 切换 #0 到目标 alternate_greetings swipe
+  let 已切 = false;
+  try {
+    if (typeof setChatMessages === 'function') {
+      await setChatMessages([{ message_id: 0, swipe_id: idx }], { refresh: 'affected' });
+      已切 = true;
+    }
+  } catch (e) { console.warn('[建档] setChatMessages 切 swipe 失败，尝试回退：', e && e.message); }
+  if (!已切) {
+    try {
+      if (typeof SillyTavern !== 'undefined' && SillyTavern.getContext) {
+        const ctx = SillyTavern.getContext();
+        if (ctx && Array.isArray(ctx.chat) && ctx.chat[0] && Array.isArray(ctx.chat[0].swipes) && ctx.chat[0].swipes[idx] != null) {
+          ctx.chat[0].swipe_id = idx;
+          ctx.chat[0].mes = ctx.chat[0].swipes[idx];
+          if (typeof ctx.saveChat === 'function') await ctx.saveChat();
+          if (typeof ctx.updateMessageBlock === 'function') ctx.updateMessageBlock(0, ctx.chat[0]);
+          已切 = true;
+        }
+      }
+    } catch (e) { console.warn('[建档] ST 上下文切 swipe 失败：', e && e.message); }
+  }
+  断言(已切, '无法自动切换首楼到第 ' + idx + ' 条预制开场，请在首楼向右滑动手动切换');
+
+  // ② 在目标 swipe 上重新读取 <initvar> 初始化变量
+  const mvu = await 等Mvu(5000);
+  if (!mvu) return { 跳过: true, 原因: '已切换预制开场，但等了 5 秒仍未检测到 MVU', swipeId: idx };
+  const 读 = (typeof getVariables === 'function') ? (getVariables({ type: 'message', message_id: 0 }) || {}) : {};
+  const data = JSON.parse(JSON.stringify(读));
+  data.stat_data = {};
+  data.display_data = {};
+  data.delta_data = {};
+  delete data.initialized_lorebooks;
+  delete data.schema;
+  const 已读 = await mvu.reloadInitVar(data);
+  data.display_data = JSON.parse(JSON.stringify(data.stat_data || {}));
+  if (typeof replaceVariables === 'function') {
+    await replaceVariables(data, { type: 'message', message_id: 0 });
+    try {
+      const chatVar = (typeof getVariables === 'function') ? (getVariables({ type: 'chat' }) || {}) : {};
+      if (chatVar && chatVar.stat_data !== undefined) {
+        await replaceVariables(Object.assign({}, chatVar, {
+          stat_data: data.stat_data,
+          display_data: data.display_data,
+          delta_data: data.delta_data,
+          initialized_lorebooks: data.initialized_lorebooks,
+        }), { type: 'chat' });
+      }
+    } catch (e) { console.warn('[建档] 同步 chat 变量失败：', e && e.message); }
+  }
+  try {
+    if (typeof setChatMessage === 'function') await setChatMessage({}, 0);
+  } catch (e) {}
+  return { 已切: true, 已读: 已读 !== false, swipeId: idx };
+}
+
 /** 调试：读现有 initvar 并解析。 */
 export async function 读Initvar({ 配置 }) {
   const 标记 = (配置.initvar.标记 || '[initvar]').toLowerCase();

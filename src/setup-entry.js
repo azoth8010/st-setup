@@ -10,7 +10,7 @@
 // ============================================================
 
 import { 校验配置 } from './config.js';
-import { 写入Initvar, 读Initvar } from './initvar-write.js';
+import { 写入Initvar, 读Initvar, 切换并重载预制开场 } from './initvar-write.js';
 import { 写主角档案, 读主角档案 } from './profile-write.js';
 import { 发送建档消息, 已发过, 记已发 } from './setup-message.js';
 
@@ -48,17 +48,31 @@ export function createSetup({ 配置, 模板, 模板版本 = '', 远程源 = [] 
 
   /**
    * 建档主入口。
-   * @param {{名字:string, 玩家段:Object, 起点:string}} payload
+   * @param {{名字:string, 玩家段:Object, 起点:string, 模式?:'free'|'preset', swipeId?:number}} payload
    */
   async function 写入(payload) {
     if (!payload || !payload.玩家段) throw new Error('没有玩家段');
     if (!配置.锚点.includes(payload.起点)) throw new Error('未知起点：' + payload.起点);
 
+    // 预制开场路径：写 [主角档案] → 切 #0 swipe_id → 目标 swipe 重载 MVU <initvar> → 记已建档标记
+    if (payload.模式 === 'preset' && Number.isInteger(Number(payload.swipeId)) && Number(payload.swipeId) >= 1) {
+      let 档案 = null;
+      try {
+        档案 = await 写主角档案({ 正文: 配置.主角档案.正文(payload.名字, payload.玩家段, payload.起点), 配置 });
+      } catch (e) {
+        console.warn('[%s] 主角档案写入失败：', 配置.卡名, e);
+        档案 = { 错误: e?.message || String(e) };
+      }
+      const 切 = await 切换并重载预制开场({ swipeId: Number(payload.swipeId) });
+      await 记已发(配置.卡名);
+      return { 模式: 'preset', swipeId: Number(payload.swipeId), 条目名: 配置.主角档案.条目名, 档案, 切, 发送: 'preset' };
+    }
+
     const 表 = 最新模板 || 模板;
     const 锚 = 表[payload.起点];
     if (!锚) throw new Error('模板里没有这个起点：' + payload.起点);
 
-    // ① 变量
+    // ① 变量（自由开局：脚本拼接后写入世界书唯一 [initvar] 并重载）
     const 结果 = await 写入Initvar({ 模板: 锚, 玩家: payload.玩家段, 配置 });
     const 最终玩家段 = 结果.树?.玩家 || payload.玩家段;
 

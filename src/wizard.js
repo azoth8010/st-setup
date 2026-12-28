@@ -187,6 +187,12 @@ export const 样式 = String.raw`
   .txt{width:100%;padding:8px 10px;border:1px solid var(--n300);border-radius:2px;background:var(--paper-base);font:14.5px var(--serif);color:var(--n900)}
   .txt:focus{outline:2px solid var(--p300);outline-offset:1px}
 
+  .mode-sw{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+  .mode-sw button{flex:1 1 140px;padding:7px 10px;border:1px solid var(--n300);border-radius:2px;background:var(--paper-base);color:var(--n700);font:13px/1.4 var(--sans);cursor:pointer;text-align:left}
+  .mode-sw button b{display:block;font-weight:600;color:var(--n900)}
+  .mode-sw button span{display:block;font-size:12px;color:var(--ink3);margin-top:2px}
+  .mode-sw button[aria-pressed="true"]{border-color:var(--p500);background:var(--paper-sunken)}
+  .mode-sw button[aria-pressed="true"] b{color:var(--p700)}
   /* 开场 */
   .arc{margin-bottom:18px}
   .arc-h{display:flex;align-items:baseline;gap:9px;margin-bottom:3px}
@@ -438,6 +444,7 @@ export const 结构 = String.raw`
         <div class="arc-h"><span class="arc-k">β · 正篇开始</span><span class="arc-t">514 年 3 月 16 日</span></div>
         <p class="arc-s">莱欧斯、玛露希尔和奇尔查克再次进入迷宫，营救法琳。缺食物，莱欧斯计划吃魔物。</p>
 
+        <div id="mode-box"></div>
         <div id="opt-box"></div>
       </div>
 
@@ -535,6 +542,16 @@ export function 挂载(容器, 选项 = {}) {
     取('lb-extra').querySelector('i').textContent = 额外.说明 || '';
     取('desire').setAttribute('placeholder', 额外.占位 || '');
     if (额外.最大长度) 取('desire').setAttribute('maxlength', 额外.最大长度);
+  }
+
+  let 开局模式 = 'free';
+  const 支持预制 = (向导.起点 || []).some((x) => Number.isInteger(x.swipeId) && x.swipeId >= 1);
+  const 模式箱 = 根.querySelector('#mode-box');
+  if (模式箱 && 支持预制) {
+    模式箱.className = 'mode-sw';
+    模式箱.innerHTML =
+      '<button type="button" data-mode="free" aria-pressed="true"><b>AI 自由开局（推荐自定义）</b><span>脚本拼接玩家档与模板写入世界书 [initvar]，由 AI 现写第一段</span></button>' +
+      '<button type="button" data-mode="preset" aria-pressed="false"><b>预制开场直开（alternate_greetings）</b><span>写主角档案 → 切首楼到对应开场白并重载其 &lt;initvar&gt;</span></button>';
   }
 
   const 起点箱 = 根.querySelector('#opt-box');
@@ -978,7 +995,8 @@ export function 挂载(容器, 选项 = {}) {
     var 场 = 项.标签 || 项.名 || '';
     var 段 = (当前档案 && !st.dirty) ? JSON.parse(JSON.stringify(当前档案.玩家段)) : 组玩家段((取('desire').value || '').trim());
 
-    var 载荷 = { 名字: 名, 玩家段: 段, 起点: 项.键 || 起点 };
+    var 载荷 = { 名字: 名, 玩家段: 段, 起点: 项.键 || 起点, 模式: 开局模式 };
+    if (开局模式 === 'preset' && Number.isInteger(项.swipeId) && 项.swipeId >= 1) 载荷.swipeId = 项.swipeId;
     容器.dispatchEvent(new CustomEvent('setup:payload', { detail: 载荷, bubbles: true }));
     console.log('[迷宫饭] 载荷', 载荷);
 
@@ -1004,13 +1022,17 @@ export function 挂载(容器, 选项 = {}) {
         (结果 ? '' : '<span style="margin-left:auto;opacity:.6">演示态</span>');
 
       if (结果) {
-        toast('迷宫饭 · 变量已写入（' + 结果.字节数 + ' 字节）');
-        setTimeout(function () { toast('迷宫饭 · 条目：' + 结果.条目名); }, 240);
-        setTimeout(function () {
-          if (结果.发送 === 'input') toast('迷宫饭 · 已填入输入框，请按发送');
-          else if (结果.发送 === 'skipped') toast('迷宫饭 · 建档消息之前已发过，跳过');
-          else toast('迷宫饭 · 建档消息已发送，等第一段');
-        }, 480);
+        if (结果.模式 === 'preset') {
+          toast('迷宫饭 · 已写入主角档案并切到预制开场 #' + 结果.swipeId);
+        } else {
+          toast('迷宫饭 · 变量已写入（' + 结果.字节数 + ' 字节）');
+          setTimeout(function () { toast('迷宫饭 · 条目：' + 结果.条目名); }, 240);
+          setTimeout(function () {
+            if (结果.发送 === 'input') toast('迷宫饭 · 已填入输入框，请按发送');
+            else if (结果.发送 === 'skipped') toast('迷宫饭 · 建档消息之前已发过，跳过');
+            else toast('迷宫饭 · 建档消息已发送，等第一段');
+          }, 480);
+        }
       } else {
         toast('迷宫饭 · 模拟写入：变量已就位');
         setTimeout(function () { toast('迷宫饭 · 模拟写入：条目已替换'); }, 240);
@@ -1031,6 +1053,15 @@ export function 挂载(容器, 选项 = {}) {
     var t;
     if ((t = e.target.closest('[data-go]'))) { go(+t.dataset.go); return; }
     if ((t = e.target.closest('[data-back]'))) { go(+t.dataset.back); return; }
+    if ((t = e.target.closest('[data-mode]'))) {
+      开局模式 = t.dataset.mode === 'preset' ? 'preset' : 'free';
+      Array.prototype.forEach.call(root.querySelectorAll('[data-mode]'), function (b) {
+        b.setAttribute('aria-pressed', b.dataset.mode === 开局模式 ? 'true' : 'false');
+      });
+      var tipM = 取('pick-tip');
+      if (tipM) tipM.textContent = 开局模式 === 'preset' ? '选定后切换至对应预制开场并重载变量' : '选定后写入世界书 [initvar] 并生成首段';
+      return;
+    }
 
     if ((t = e.target.closest('[data-a]'))) {
       var i = +t.dataset.a, d = +t.dataset.d, nv = st.attrs[i] + d;

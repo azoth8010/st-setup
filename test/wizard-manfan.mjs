@@ -23,8 +23,9 @@ const 点 = (el) => el.dispatchEvent(new dom.window.MouseEvent('click', { bubble
 断言(容器.querySelectorAll('#races .chip').length === 10, '种族 10 个');
 断言(容器.querySelectorAll('#jobs .chip').length === 8, '战斗职业 8 个');
 断言(容器.querySelectorAll('#lives .chip').length === 8, '生活职业 8 个（含不选）');
-断言(容器.querySelectorAll('#opt-box .opt').length === 2, '起点 2 个（β-A / β-B，不含已废弃的 α）');
-断言(容器.querySelector('[data-opt="1"]').disabled === false && 容器.querySelector('[data-opt="2"]').disabled === false, 'β-A / β-B 均可选');
+断言(容器.querySelectorAll('#opt-box .opt').length === 4, '起点 4 个（β-A / β-B / β-C / β-D，不含已废弃的 α）');
+断言(容器.querySelector('[data-opt="1"]').disabled === false && 容器.querySelector('[data-opt="2"]').disabled === false && 容器.querySelector('[data-opt="3"]').disabled === false && 容器.querySelector('[data-opt="4"]').disabled === false, 'β-A / β-B / β-C / β-D 均可选');
+断言(容器.querySelectorAll('#mode-box [data-mode]').length === 2, '提供 AI 自由开局 / 预制开场直开双路径开关');
 
 // 走完整流程：勾选 → 建档 → 存档 → 点 A
 取('agree').checked = true;
@@ -40,10 +41,30 @@ const 点 = (el) => el.dispatchEvent(new dom.window.MouseEvent('click', { bubble
 await new Promise((r) => setTimeout(r, 30));
 
 断言(收到?.起点 === 'β-A', '点 A 得到 β-A');
+断言(收到?.模式 === 'free', '默认走 AI 自由开局（世界书 [initvar] 拼接路径）');
 断言(收到?.玩家段?.身份?.战斗职业 === '陷阱师', '战斗职业正确');
 断言(收到?.玩家段?.身份?.生活职业 === '剥金人', '生活职业正确');
 断言(收到?.玩家段?.技能?.length === 6, '技能 6 条（主职 3 + 生活 3）');
 断言(收到?.玩家段?.技能?.[0]?.name === '陷阱拆除与设置', '首个技能符合职业包');
+
+// 回归：切换至「预制开场直开」并选 β-D，透传 模式:'preset' 与 swipeId:4；M06 派生验证
+句柄.销毁();
+容器.innerHTML = '';
+let 预制载荷 = null;
+const 句柄Preset = 挂载(容器, { 配置, 写入: async (p) => { 预制载荷 = p; return { 模式: 'preset', swipeId: p.swipeId, 条目名: '[主角档案]' }; } });
+取('agree').checked = true;
+取('agree').dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+点(取('btn-next-0'));
+点(容器.querySelector('[data-go="2"]'));
+点(容器.querySelector('[data-go="4"]'));
+点(容器.querySelector('[data-mode="preset"]'));
+点(容器.querySelector('[data-opt="4"]'));
+await new Promise((r) => setTimeout(r, 30));
+断言(预制载荷?.模式 === 'preset' && 预制载荷?.起点 === 'β-D' && 预制载荷?.swipeId === 4, '预制模式点 D 透传 preset + β-D + swipeId=4');
+const mockM06 = { 玩家: { 属性: { 体魄: 60, 学识: 50, 意志: 50, 魅力: 50 }, 技能: [] }, 世界: { 里程碑: { M06: true } } };
+配置.initvar.派生(mockM06, null);
+断言(mockM06.玩家.属性.意志 === 55 && mockM06.玩家.属性.魅力 === 45 && mockM06.玩家.金钱 === 6 && mockM06.饱食度 === 55 && mockM06.玩家.生命.最大HP === 50 && mockM06.玩家.生命.当前HP === 44 && mockM06.玩家.生命.最大MP === 39, 'β-D 自由建档派生正确应用 M06（意志+5/魅力−5/金钱6/饱食55/HP−6/MP重算）');
+句柄Preset.销毁();
 
 // 回归：自 XSS 名字转义 + btn-new 补齐重置 side/desire
 句柄.销毁();
