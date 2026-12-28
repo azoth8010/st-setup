@@ -7,15 +7,9 @@
 
 卡项目里那份 `preview/开局向导.html` 暂时保留，作为设计预览；**两边不要同时改**。
 
-## 2. 引擎与卡内实现暂时并存
+## 2. 卡侧旧副本留档（已切换外链）
 
-卡项目 `02-Projects/迷宫饭/src/` 下还有一份同样的实现。已对照验证两侧产出逐字一致（initvar 1661 字节、消息同文），但**同时维护两份必然漂移**。
-
-切换顺序建议：
-
-1. 卡里改为 `import { createSetup } from CDN/st-setup@<commit>`
-2. 删掉卡里那份 `initvar-write / profile-write / setup-message / worldbook-util`
-3. 再跑一次冒烟与真机
+卡项目 `02-Projects/迷宫饭/src/` 下仍留存 5 个旧 JS 模块（`initvar-write` / `profile-write` / `setup-entry` / `setup-message` / `worldbook-util`），**`build.py` 已不再读取它们**，且与本仓 `src/` 早已分叉。正式运行真源统一以本仓 `dist/manfan.bundle.js` 为准；后续确认无需留档后可直接清理。
 
 ## 3. 模板构建工具还没进仓库
 
