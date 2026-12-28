@@ -54,18 +54,19 @@ export function createSetup({ 配置, 模板, 模板版本 = '', 远程源 = [] 
     if (!payload || !payload.玩家段) throw new Error('没有玩家段');
     if (!配置.锚点.includes(payload.起点)) throw new Error('未知起点：' + payload.起点);
 
-    // 预制开场路径：写 [主角档案] → 切 #0 swipe_id → 目标 swipe 重载 MVU <initvar> → 记已建档标记
+    // 预制开场路径：切 #0 swipe_id → 目标 swipe 重载 MVU <initvar> → 覆写玩家段与派生 → 写 [主角档案] → 记已建档标记
     if (payload.模式 === 'preset' && Number.isInteger(Number(payload.swipeId)) && Number(payload.swipeId) >= 1) {
+      const 切 = await 切换并重载预制开场({ swipeId: Number(payload.swipeId), 玩家: payload.玩家段, 配置 });
+      const 最终玩家段 = (切 && 切.玩家) ? 切.玩家 : payload.玩家段;
       let 档案 = null;
       try {
-        档案 = await 写主角档案({ 正文: 配置.主角档案.正文(payload.名字, payload.玩家段, payload.起点), 配置 });
+        档案 = await 写主角档案({ 正文: 配置.主角档案.正文(payload.名字, 最终玩家段, payload.起点), 配置 });
       } catch (e) {
         console.warn('[%s] 主角档案写入失败：', 配置.卡名, e);
         档案 = { 错误: e?.message || String(e) };
       }
-      const 切 = await 切换并重载预制开场({ swipeId: Number(payload.swipeId) });
       await 记已发(配置.卡名);
-      return { 模式: 'preset', swipeId: Number(payload.swipeId), 条目名: 配置.主角档案.条目名, 档案, 切, 发送: 'preset' };
+      return { 模式: 'preset', swipeId: Number(payload.swipeId), 条目名: 配置.主角档案.条目名, 玩家: 最终玩家段, 档案, 切, 发送: 'preset' };
     }
 
     const 表 = 最新模板 || 模板;

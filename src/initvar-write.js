@@ -278,7 +278,7 @@ export async function 写入Initvar({ 模板, 玩家, 配置 }) {
   return { 书, 条目名: 名, 字节数: 正文.length, 已备份, 树: tree, 重载 };
 }
 
-export async function 切换并重载预制开场({ swipeId }) {
+export async function 切换并重载预制开场({ swipeId, 玩家, 配置 }) {
   const idx = Number(swipeId);
   断言(Number.isInteger(idx) && idx >= 1, '无效的预制开场 swipeId：' + swipeId);
 
@@ -306,7 +306,7 @@ export async function 切换并重载预制开场({ swipeId }) {
   }
   断言(已切, '无法自动切换首楼到第 ' + idx + ' 条预制开场，请在首楼向右滑动手动切换');
 
-  // ② 在目标 swipe 上重新读取 <initvar> 初始化变量
+  // ② 在目标 swipe 上重新读取 <initvar> 初始化变量（获取该场景地点、NPC、时间、里程碑、金钱、饱食度）
   const mvu = await 等Mvu(5000);
   if (!mvu) return { 跳过: true, 原因: '已切换预制开场，但等了 5 秒仍未检测到 MVU', swipeId: idx };
   const 读 = (typeof getVariables === 'function') ? (getVariables({ type: 'message', message_id: 0 }) || {}) : {};
@@ -317,6 +317,17 @@ export async function 切换并重载预制开场({ swipeId }) {
   delete data.initialized_lorebooks;
   delete data.schema;
   const 已读 = await mvu.reloadInitVar(data);
+
+  // ③ 若来自建档向导，把玩家真正选好的玩家段覆写回 stat_data 并重算派生值，避免被开场白占位/空值冲掉
+  let 最终玩家段 = null;
+  if (已读 !== false && 玩家 && 配置 && 配置.initvar && Array.isArray(配置.initvar.白名单)) {
+    const baseTree = data.stat_data && typeof data.stat_data === 'object' ? data.stat_data : (data.stat_data = {});
+    if (!baseTree.玩家 || typeof baseTree.玩家 !== 'object') baseTree.玩家 = {};
+    填玩家段(baseTree, 玩家, 配置.initvar.白名单);
+    if (typeof 配置.initvar.派生 === 'function') 配置.initvar.派生(baseTree, 玩家);
+    最终玩家段 = baseTree.玩家;
+  }
+
   data.display_data = JSON.parse(JSON.stringify(data.stat_data || {}));
   if (typeof replaceVariables === 'function') {
     await replaceVariables(data, { type: 'message', message_id: 0 });
@@ -335,7 +346,7 @@ export async function 切换并重载预制开场({ swipeId }) {
   try {
     if (typeof setChatMessage === 'function') await setChatMessage({}, 0);
   } catch (e) {}
-  return { 已切: true, 已读: 已读 !== false, swipeId: idx };
+  return { 已切: true, 已读: 已读 !== false, 已覆写玩家: !!最终玩家段, 玩家: 最终玩家段, swipeId: idx };
 }
 
 /** 调试：读现有 initvar 并解析。 */

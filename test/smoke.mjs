@@ -155,5 +155,22 @@ const setup2 = createSetup({ 配置, 模板: 模板(), 模板版本: 't' });
 await 应抛(() => setup2.写入({ 名字: 'x', 玩家段, 起点: 'A' }), '创建失败会抛错', '失败');
 断言(书2.W.length === 1 && 书2.W[0].content === 原文, '旧条目已恢复（名字与内容都在）');
 
+console.log('— 预制开场切 swipe 并覆写玩家段');
+const 书3 = 造世界书();
+const 状3 = 装环境(书3);
+globalThis.setChatMessages = async () => {};
+globalThis.Mvu = {
+  reloadInitVar: async (data) => {
+    状3.重载次数 += 1;
+    data.stat_data = { 世界: { 场景: '酒馆' }, 玩家: { 名字: '', 属性: { 力: 50, 敏: 50 }, HP: 60 }, _nextUid: 1 };
+    return true;
+  },
+};
+const setup3 = createSetup({ 配置, 模板: 模板(), 模板版本: 't' });
+const rp = await setup3.写入({ 名字: '阿乙', 玩家段: { 名字: '阿乙', 属性: { 力: 12, 敏: 8 } }, 起点: 'A', 模式: 'preset', swipeId: 3 });
+断言(rp.模式 === 'preset' && rp.切?.已覆写玩家 === true, 'preset 模式返回已覆写玩家');
+断言(状3.msgVars[0]?.stat_data?.世界?.场景 === '酒馆' && 状3.msgVars[0]?.stat_data?.玩家?.名字 === '阿乙' && 状3.msgVars[0]?.stat_data?.玩家?.属性?.力 === 12 && 状3.msgVars[0]?.stat_data?.玩家?.HP === 22, 'preset 保留场景并覆写玩家段与派生 HP');
+断言(状3.msgVars[0]?.display_data?.玩家?.名字 === '阿乙', 'preset 同步 display_data');
+
 console.log('\n通过 %d，失败 %d', 通过, 失败);
 process.exit(失败 ? 1 : 0);
