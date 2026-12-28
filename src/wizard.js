@@ -442,7 +442,7 @@ export const 结构 = String.raw`
 
       <div class="arc">
         <div class="arc-h"><span class="arc-k">β · 正篇开始</span><span class="arc-t">514 年 3 月 16 日</span></div>
-        <p class="arc-s">莱欧斯、玛露希尔和奇尔查克再次进入迷宫，营救法琳。缺食物，莱欧斯计划吃魔物。</p>
+        <p class="arc-s">莱欧斯、玛露希尔和齐尔查克再次进入迷宫，营救法琳。</p>
 
         <div id="mode-box"></div>
         <div id="opt-box"></div>

@@ -63,7 +63,9 @@ await new Promise((r) => setTimeout(r, 30));
 断言(预制载荷?.模式 === 'preset' && 预制载荷?.起点 === 'β-D' && 预制载荷?.swipeId === 4, '预制模式点 D 透传 preset + β-D + swipeId=4');
 const mockM06 = { 玩家: { 属性: { 体魄: 60, 学识: 50, 意志: 50, 魅力: 50 }, 技能: [] }, 世界: { 里程碑: { M06: true } } };
 配置.initvar.派生(mockM06, null);
-断言(mockM06.玩家.属性.意志 === 55 && mockM06.玩家.属性.魅力 === 45 && mockM06.玩家.金钱 === 6 && mockM06.饱食度 === 55 && mockM06.玩家.生命.最大HP === 50 && mockM06.玩家.生命.当前HP === 44 && mockM06.玩家.生命.最大MP === 39, 'β-D 自由建档派生正确应用 M06（意志+5/魅力−5/金钱6/饱食55/HP−6/MP重算）');
+断言(mockM06.玩家.属性.意志 === 50 && mockM06.玩家.属性.魅力 === 50 && mockM06.玩家.金钱 === 6 && mockM06.饱食度 === 55 && mockM06.玩家.生命.最大HP === 50 && mockM06.玩家.生命.当前HP === 44 && mockM06.玩家.生命.最大MP === 38, 'β-D 自由建档派生不改意志/魅力，保留金钱6/饱食55/HP−6/MP重算');
+const 选项文本 = 容器.querySelector('#opt-box').textContent;
+断言(!容器.textContent.includes('缺食物，莱欧斯计划吃魔物') && !选项文本.includes('M06') && !选项文本.includes('意志 +5') && !选项文本.includes('全员') && 选项文本.includes('娜玛莉、坦斯、雅恩、卡卡和琪琪') && 选项文本.includes('卡布尔、霍尔姆、铃夏、米克贝尔、小黑和戴阿'), '向导已删除指定说明文字并列出C/D遇见角色全名');
 句柄Preset.销毁();
 
 // 回归：自 XSS 名字转义 + btn-new 补齐重置 side/desire
