@@ -155,22 +155,43 @@ const setup2 = createSetup({ 配置, 模板: 模板(), 模板版本: 't' });
 await 应抛(() => setup2.写入({ 名字: 'x', 玩家段, 起点: 'A' }), '创建失败会抛错', '失败');
 断言(书2.W.length === 1 && 书2.W[0].content === 原文, '旧条目已恢复（名字与内容都在）');
 
-console.log('— 预制开场切 swipe 并覆写玩家段');
+console.log('— 预制开场先写世界书 [initvar] 再切 swipe 并剥掉初始化块（不发首句）');
 const 书3 = 造世界书();
 const 状3 = 装环境(书3);
-globalThis.setChatMessages = async () => {};
-globalThis.Mvu = {
-  reloadInitVar: async (data) => {
-    状3.重载次数 += 1;
-    data.stat_data = { 世界: { 场景: '酒馆' }, 玩家: { 名字: '', 属性: { 力: 50, 敏: 50 }, HP: 60 }, _nextUid: 1 };
-    return true;
-  },
+const 顺序 = [];
+const 原始Swipe = '第一段正文。\n\n<!-- 开局变量初始化提示（仅 AI 可见）：测试 -->\n\n<UpdateVariable>\n<initvar>\n玩家:\n  名字: ""\n</initvar>\n</UpdateVariable>\n\n<StatusPlaceHolderImpl/>';
+let 收到的Patch = null;
+globalThis.getChatMessages = async () => [{ message_id: 0, swipes: ['向导', 's1', 's2', 原始Swipe] }];
+globalThis.setChatMessages = async (patches) => {
+  顺序.push('switch');
+  收到的Patch = patches[0];
+};
+const origReload3 = globalThis.Mvu.reloadInitVar;
+globalThis.Mvu.reloadInitVar = async (data) => {
+  顺序.push('reload');
+  return origReload3(data);
+};
+const origCreateWB3 = globalThis.createWorldbookEntries;
+globalThis.createWorldbookEntries = async (n, list, opts) => {
+  if (list && list[0] && String(list[0].comment || list[0].name || '').includes('[主角档案]')) 顺序.push('profile');
+  return origCreateWB3(n, list, opts);
+};
+const origInsertVar3 = globalThis.insertOrAssignVariables;
+globalThis.insertOrAssignVariables = async (o) => {
+  if (o && Object.keys(o).some((k) => k.includes('已发建档'))) 顺序.push('flag');
+  return origInsertVar3(o);
 };
 const setup3 = createSetup({ 配置, 模板: 模板(), 模板版本: 't' });
 const rp = await setup3.写入({ 名字: '阿乙', 玩家段: { 名字: '阿乙', 属性: { 力: 12, 敏: 8 } }, 起点: 'A', 模式: 'preset', swipeId: 3 });
-断言(rp.模式 === 'preset' && rp.切?.已覆写玩家 === true, 'preset 模式返回已覆写玩家');
-断言(状3.msgVars[0]?.stat_data?.世界?.场景 === '酒馆' && 状3.msgVars[0]?.stat_data?.玩家?.名字 === '阿乙' && 状3.msgVars[0]?.stat_data?.玩家?.属性?.力 === 12 && 状3.msgVars[0]?.stat_data?.玩家?.HP === 22, 'preset 保留场景并覆写玩家段与派生 HP');
-断言(状3.msgVars[0]?.display_data?.玩家?.名字 === '阿乙', 'preset 同步 display_data');
+const wbInit3 = 书3.W.find((e) => (e.comment ?? e.name).includes('[initvar]'));
+断言(rp.模式 === 'preset' && rp.玩家.HP === 22 && wbInit3.content.includes('阿乙'), 'preset 先写入世界书 [initvar] 并完成派生');
+断言(顺序.join('>') === 'reload>profile>flag>switch', 'preset 严格按「重载变量 → 主角档案 → 记已发 → 切 swipe」执行：' + 顺序.join('>'));
+断言(状3.消息.length === 0 && 状3.触发 === 0, 'preset 不替玩家发消息也不触发 AI');
+断言(rp.切?.已剥初始化块 === true && 收到的Patch?.swipe_id === 3 &&
+  !收到的Patch.message.includes('<initvar>') && !收到的Patch.message.includes('<UpdateVariable>') &&
+  !收到的Patch.message.includes('<!-- 开局变量初始化提示') &&
+  收到的Patch.message.includes('第一段正文。') && 收到的Patch.message.includes('<StatusPlaceHolderImpl/>'),
+  'preset 聊天副本剥除 <UpdateVariable><initvar> 与开局注释，保留正文与状态栏');
 
 console.log('\n通过 %d，失败 %d', 通过, 失败);
 process.exit(失败 ? 1 : 0);

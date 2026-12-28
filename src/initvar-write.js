@@ -278,15 +278,52 @@ export async function 写入Initvar({ 模板, 玩家, 配置 }) {
   return { 书, 条目名: 名, 字节数: 正文.length, 已备份, 树: tree, 重载 };
 }
 
-export async function 切换并重载预制开场({ swipeId, 玩家, 配置 }) {
+/** 从向导选定的预制开场聊天副本里剥掉 <UpdateVariable><initvar>...</initvar></UpdateVariable> 与开局初始化 HTML 注释（不影响原卡 JSON 与其他 swipe）。 */
+export function 剥除开场初始化块(text) {
+  if (typeof text !== 'string') return text;
+  let out = text
+    .replace(/\s*<UpdateVariable>\s*<initvar>[\s\S]*?<\/initvar>\s*<\/UpdateVariable>\s*/gi, '\n\n')
+    .replace(/\s*<!--\s*开局变量初始化提示[\s\S]*?-->\s*/g, '\n\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return out;
+}
+
+async function 读预制Swipe正文(idx) {
+  try {
+    if (typeof SillyTavern !== 'undefined' && SillyTavern.getContext) {
+      const ctx = SillyTavern.getContext();
+      if (ctx && Array.isArray(ctx.chat) && ctx.chat[0] && Array.isArray(ctx.chat[0].swipes) && typeof ctx.chat[0].swipes[idx] === 'string') {
+        return ctx.chat[0].swipes[idx];
+      }
+    }
+  } catch (e) { /* 回退 getChatMessages */ }
+  try {
+    if (typeof getChatMessages === 'function') {
+      const arr = await getChatMessages(0, { include_swipes: true });
+      const msg = Array.isArray(arr) ? arr[0] : null;
+      if (msg && Array.isArray(msg.swipes) && typeof msg.swipes[idx] === 'string') return msg.swipes[idx];
+    }
+  } catch (e) { /* 忽略 */ }
+  return null;
+}
+
+export async function 切换并重载预制开场({ swipeId }) {
   const idx = Number(swipeId);
   断言(Number.isInteger(idx) && idx >= 1, '无效的预制开场 swipeId：' + swipeId);
 
-  // ① 切换 #0 到目标 alternate_greetings swipe
+  // ① 读取目标 swipe 原文，剥掉聊天副本里的 <UpdateVariable><initvar> 与开局初始化注释（防止再被 MVU 重读冲回）
+  const 原文 = await 读预制Swipe正文(idx);
+  const 净文 = 原文 !== null ? 剥除开场初始化块(原文) : null;
+  const 已剥 = 原文 !== null && 净文 !== 原文;
+
+  // ② 最后一步才切换 #0 到目标 swipe（原生模式下此调用可能重载 #0 iframe，前面世界书/档案/标记已全部落盘）
   let 已切 = false;
   try {
     if (typeof setChatMessages === 'function') {
-      await setChatMessages([{ message_id: 0, swipe_id: idx }], { refresh: 'affected' });
+      const patch = { message_id: 0, swipe_id: idx };
+      if (净文 !== null) patch.message = 净文;
+      await setChatMessages([patch], { refresh: 'affected' });
       已切 = true;
     }
   } catch (e) { console.warn('[建档] setChatMessages 切 swipe 失败，尝试回退：', e && e.message); }
@@ -296,7 +333,12 @@ export async function 切换并重载预制开场({ swipeId, 玩家, 配置 }) {
         const ctx = SillyTavern.getContext();
         if (ctx && Array.isArray(ctx.chat) && ctx.chat[0] && Array.isArray(ctx.chat[0].swipes) && ctx.chat[0].swipes[idx] != null) {
           ctx.chat[0].swipe_id = idx;
-          ctx.chat[0].mes = ctx.chat[0].swipes[idx];
+          if (净文 !== null) {
+            ctx.chat[0].swipes[idx] = 净文;
+            ctx.chat[0].mes = 净文;
+          } else {
+            ctx.chat[0].mes = ctx.chat[0].swipes[idx];
+          }
           if (typeof ctx.saveChat === 'function') await ctx.saveChat();
           if (typeof ctx.updateMessageBlock === 'function') ctx.updateMessageBlock(0, ctx.chat[0]);
           已切 = true;
@@ -305,48 +347,7 @@ export async function 切换并重载预制开场({ swipeId, 玩家, 配置 }) {
     } catch (e) { console.warn('[建档] ST 上下文切 swipe 失败：', e && e.message); }
   }
   断言(已切, '无法自动切换首楼到第 ' + idx + ' 条预制开场，请在首楼向右滑动手动切换');
-
-  // ② 在目标 swipe 上重新读取 <initvar> 初始化变量（获取该场景地点、NPC、时间、里程碑、金钱、饱食度）
-  const mvu = await 等Mvu(5000);
-  if (!mvu) return { 跳过: true, 原因: '已切换预制开场，但等了 5 秒仍未检测到 MVU', swipeId: idx };
-  const 读 = (typeof getVariables === 'function') ? (getVariables({ type: 'message', message_id: 0 }) || {}) : {};
-  const data = JSON.parse(JSON.stringify(读));
-  data.stat_data = {};
-  data.display_data = {};
-  data.delta_data = {};
-  delete data.initialized_lorebooks;
-  delete data.schema;
-  const 已读 = await mvu.reloadInitVar(data);
-
-  // ③ 若来自建档向导，把玩家真正选好的玩家段覆写回 stat_data 并重算派生值，避免被开场白占位/空值冲掉
-  let 最终玩家段 = null;
-  if (已读 !== false && 玩家 && 配置 && 配置.initvar && Array.isArray(配置.initvar.白名单)) {
-    const baseTree = data.stat_data && typeof data.stat_data === 'object' ? data.stat_data : (data.stat_data = {});
-    if (!baseTree.玩家 || typeof baseTree.玩家 !== 'object') baseTree.玩家 = {};
-    填玩家段(baseTree, 玩家, 配置.initvar.白名单);
-    if (typeof 配置.initvar.派生 === 'function') 配置.initvar.派生(baseTree, 玩家);
-    最终玩家段 = baseTree.玩家;
-  }
-
-  data.display_data = JSON.parse(JSON.stringify(data.stat_data || {}));
-  if (typeof replaceVariables === 'function') {
-    await replaceVariables(data, { type: 'message', message_id: 0 });
-    try {
-      const chatVar = (typeof getVariables === 'function') ? (getVariables({ type: 'chat' }) || {}) : {};
-      if (chatVar && chatVar.stat_data !== undefined) {
-        await replaceVariables(Object.assign({}, chatVar, {
-          stat_data: data.stat_data,
-          display_data: data.display_data,
-          delta_data: data.delta_data,
-          initialized_lorebooks: data.initialized_lorebooks,
-        }), { type: 'chat' });
-      }
-    } catch (e) { console.warn('[建档] 同步 chat 变量失败：', e && e.message); }
-  }
-  try {
-    if (typeof setChatMessage === 'function') await setChatMessage({}, 0);
-  } catch (e) {}
-  return { 已切: true, 已读: 已读 !== false, 已覆写玩家: !!最终玩家段, 玩家: 最终玩家段, swipeId: idx };
+  return { 已切: true, 已剥初始化块: 已剥, swipeId: idx };
 }
 
 /** 调试：读现有 initvar 并解析。 */

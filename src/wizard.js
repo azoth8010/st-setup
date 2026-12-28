@@ -551,7 +551,7 @@ export function 挂载(容器, 选项 = {}) {
     模式箱.className = 'mode-sw';
     模式箱.innerHTML =
       '<button type="button" data-mode="free" aria-pressed="true"><b>AI 自由开局（推荐自定义）</b><span>脚本拼接玩家档与模板写入世界书 [initvar]，由 AI 现写第一段</span></button>' +
-      '<button type="button" data-mode="preset" aria-pressed="false"><b>预制开场直开（alternate_greetings）</b><span>写主角档案 → 切首楼到对应开场白并重载其 &lt;initvar&gt;</span></button>';
+      '<button type="button" data-mode="preset" aria-pressed="false"><b>预制开场直开（alternate_greetings）</b><span>写入世界书 [initvar] 与主角档案 → 切到对应开场白（不发首句）</span></button>';
   }
 
   const 起点箱 = 根.querySelector('#opt-box');
