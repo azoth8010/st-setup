@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>赛博武侠 · 开局建档向导预览</title>
+  <style>
+    body{margin:0;padding:16px;background:#070a0d;color:#eef1ef;font-family:"Microsoft YaHei","PingFang SC",sans-serif;transition:background .15s}
+    body[data-theme="paper"]{background:#e6e2d7;color:#14171a}
+    .wrap{max-width:960px;margin:0 auto}
+    pre{background:#0b1014;border:1px solid rgba(238,241,239,.2);padding:12px;overflow:auto;font:12px/1.55 Consolas,"Microsoft YaHei",monospace;color:#b6c2c7;max-height:280px;margin-top:12px}
+    body[data-theme="paper"] pre{background:#ffffff;border-color:rgba(20,23,26,.25);color:#384046}
+  </style>
+</head>
+<body data-theme="ink">
+  <div class="wrap">
+    <div id="mount"></div>
+    <pre id="out">在第 5 步点击「完成建档」在此预览生成的建档载荷与 [主角档案]…</pre>
+  </div>
+  <script type="module">
+    import { 挂载赛博武侠界面 } from './ui.js';
+    import { 配置 } from './config.js';
+    import { 模板 } from './templates.js';
+    const mount = document.getElementById('mount');
+    const out = document.getElementById('out');
+    const h = 挂载赛博武侠界面(mount, {
+      预览: true,
+      资产基址: '../../../st-assets/cards/cyberwuxia/files/',
+    });
+    const syncBody = () => {
+      try { document.body.setAttribute('data-theme', localStorage.getItem('cwx:theme') === 'paper' ? 'paper' : 'ink'); } catch (_) {}
+    };
+    syncBody();
+    mount.addEventListener('cwx-setup-theme', (ev) => {
+      document.body.setAttribute('data-theme', ev.detail?.theme === 'paper' ? 'paper' : 'ink');
+    });
+    mount.addEventListener('setup:preview', (ev) => {
+      const p = ev.detail;
+      const tree = JSON.parse(JSON.stringify(模板[p.起点] || 模板.custom));
+      Object.assign(tree.玩家.档案, p.玩家段.档案);
+      Object.assign(tree.玩家.属性, p.玩家段.属性);
+      tree.玩家.信用点 = p.玩家段.信用点;
+      tree.玩家.江湖声望 = p.玩家段.江湖声望;
+      tree.玩家.状态.义体负荷 = p.玩家段.状态.义体负荷;
+      配置.initvar.派生(tree, p.玩家段);
+      const profile = 配置.主角档案.正文(p.名字, Object.assign({}, tree.玩家, { __cwx: p.玩家段.__cwx }), p.起点);
+      out.textContent = profile + '\n\n' + JSON.stringify(tree, null, 2);
+    });
+    window.__CWX_SETUP_PREVIEW__ = h;
+  </script>
+</body>
+</html>

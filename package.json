@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node test/smoke.mjs && node test/wizard.mjs && node test/wizard-manfan.mjs"
+    "test": "node test/smoke.mjs && node test/wizard.mjs && node test/wizard-manfan.mjs && node test/wizard-cyberwuxia.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

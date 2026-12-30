@@ -3,12 +3,19 @@
   "repo": "azoth8010/st-setup",
   "version": "1.2.3",
   "templateVersion": "2026-12-28",
-  "builtAt": 1798534650255,
+  "builtAt": 1798650894038,
   "artifacts": {
     "manfan": {
       "file": "dist/manfan.bundle.js",
       "bytes": 96592,
-      "sha256": "08a98b98b4a928171d96f2d65d3839bcda7eb8cb5ad7c44a223d6f48582c52db"
+      "sha256": "08a98b98b4a928171d96f2d65d3839bcda7eb8cb5ad7c44a223d6f48582c52db",
+      "templateVersion": "2026-12-28"
+    },
+    "cyberwuxia": {
+      "file": "dist/cyberwuxia.bundle.js",
+      "bytes": 91572,
+      "sha256": "2ede4a0ea242f5b2138d6c875574318969fc3678a15861c5de628994436786b9",
+      "templateVersion": "2026-12-30.1"
     }
   }
 }
