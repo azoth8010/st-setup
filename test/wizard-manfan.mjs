@@ -20,6 +20,13 @@ const 点 = (el) => el.dispatchEvent(new dom.window.MouseEvent('click', { bubble
 
 断言(取('root').querySelector('.hd-title').textContent === '迷宫饭', '标题来自配置');
 断言(容器.querySelectorAll('.decl').length === 4, '声明四段来自配置');
+const 声明全文 = Array.from(容器.querySelectorAll('.decl')).map((el) => el.textContent).join('\n');
+断言(
+  声明全文.includes('不含任何原作漫画、动画或官方角色头像与图像') &&
+  声明全文.includes('自定义角色头像') &&
+  声明全文.includes('不承担任何版权或合规责任'),
+  '向导免责声明已同步 SQ-7 自定义角色头像本地合规条款'
+);
 断言(容器.querySelectorAll('#races .chip').length === 10, '种族 10 个');
 断言(容器.querySelectorAll('#jobs .chip').length === 8, '战斗职业 8 个');
 断言(容器.querySelectorAll('#lives .chip').length === 8, '生活职业 8 个（含不选）');

@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "repo": "azoth8010/st-setup",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "templateVersion": "2026-12-28",
-  "builtAt": 1798650894038,
+  "builtAt": 1798651960835,
   "artifacts": {
     "manfan": {
       "file": "dist/manfan.bundle.js",
-      "bytes": 96592,
-      "sha256": "08a98b98b4a928171d96f2d65d3839bcda7eb8cb5ad7c44a223d6f48582c52db",
+      "bytes": 97143,
+      "sha256": "1be100b7e6022e790fcc92ba2e8812e10c88f0167324fb36b3fcff0870a97abc",
       "templateVersion": "2026-12-28"
     },
     "cyberwuxia": {
