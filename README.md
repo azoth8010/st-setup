@@ -163,12 +163,21 @@ MVU 扫的是**所有全局书 + 角色主书 + 附加书**里 comment 含 `[ini
 ## 构建与测试
 
 ```bash
-npm run build   # 生成 dist/manfan.bundle.js 与 dist/manifest.json（无本地 node_modules 时回退 .test-deps/dmk-test）
-npm test        # 依次运行 smoke.mjs + wizard.mjs + wizard-manfan.mjs
+npm run build                    # 全量构建所有卡片并更新 dist/manifest.json
+npm run build -- --card <slug>   # 仅构建指定卡片，保留他卡产物与 builtAt（如 --card manfan）
+npm test                         # 跑全仓所有测试（含多卡配置校验）
 node --check dist/manfan.bundle.js
 ```
 
-`.github/workflows/ci.yml` 会在每次推送或 PR 到 `main` 时自动执行构建、测试与 `manifest.json` SHA-256 校验。
+每张卡的版本号独立维护在 `cards/<slug>/version.json`，`dist/manifest.json` 的 `artifacts.<slug>` 独立记录 `version`、`bytes`、`sha256`、`builtAt` 与 `templateVersion`（顶层字段镜像 `manfan` 以兼容已发老卡）。
+`.github/workflows/ci.yml` 会在每次推送或 PR 到 `main` 时遍历校验所有 `artifacts` 的语法、字节数、SHA-256、独立 `version` 与正整数 `builtAt`。
+
+## 多卡协作与防串台规范
+
+- **目录隔离**：单卡开发只改 `cards/<slug>/`（含 `cards/<slug>/version.json`）；改动 `src/` 共享引擎或 `scripts/build.mjs` 前须评估影响面并跑**全量** `npm run build`。
+- **按卡发版 Tag**：平时改单卡用 `npm run build -- --card <slug>`，新发版 Tag 统一使用 **`<slug>-vX.Y.Z`**（如 `manfan-v1.2.4`、`cyberwuxia-v0.1.0`）。
+- **推前门禁**：先 `git pull --rebase` → 跑完**全仓** `npm test` → 核对未改卡片 `dist/<other>.bundle.js` 的 SHA-256 逐字节未变。
+- **运行时隔离与清理**：每张卡的宿主挂载点、全局变量、样式作用域、`localStorage` 与事件名按卡独立前缀隔离，并在切卡（`CHAT_CHANGED`）与卸载（`pagehide`/`unload`）时清理实例、节点与监听。
 
 ---
 
