@@ -43,8 +43,8 @@ const CSS = `
   --line:rgba(238,241,239,.16);--line-strong:rgba(238,241,239,.34);
   --lime:#c6ff29;--lime-ink:#0b1014;--cyan:#00b7b7;--red:#e5252a;--amber:#f59e0b;
   --field-bg:#070a0d;--ok:#c6ff29;--warn:#f59e0b;
-  --sans:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
-  --mono:"Cascadia Mono","Consolas","Microsoft YaHei","PingFang SC",sans-serif;
+  --sans:"Noto Sans SC","HarmonyOS Sans SC","MiSans","PingFang SC","Source Han Sans SC","DengXian","Microsoft YaHei",sans-serif;
+  --mono:"Cascadia Mono","JetBrains Mono","Consolas","Noto Sans SC","PingFang SC",sans-serif;
   background:var(--bg);color:var(--ink);border:1px solid var(--line-strong);
   font:13px/1.55 var(--sans);position:relative;overflow:hidden;
   box-sizing:border-box;text-align:left;min-width:0;max-width:100%;
@@ -56,7 +56,7 @@ const CSS = `
   --lime:#14171a;--lime-ink:#c6ff29;--cyan:#007d7d;--red:#cf1f2a;--amber:#b45309;
   --field-bg:#ffffff;--ok:#007d7d;--warn:#b45309;
 }
-.cwx-su *,.cwx-su *::before,.cwx-su *::after{box-sizing:border-box}
+.cwx-su *,.cwx-su *::before,.cwx-su *::after{box-sizing:border-box;text-shadow:none !important}
 
 /* 顶栏 */
 .cwx-su-hd{
@@ -93,7 +93,6 @@ const CSS = `
 .cwx-su-step:last-child{border-right:0}
 .cwx-su-step:hover{color:var(--ink);background:var(--bg-3)}
 .cwx-su-step.is-on{background:#c6ff29;color:#0b1014}
-.cwx-su-step.is-on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:#e5252a}
 .cwx-su-step.is-done{color:var(--ink-2)}
 
 /* 内容区：无双层固定高滚动嵌套，简洁舒适 */
@@ -147,8 +146,7 @@ const CSS = `
 }
 .cwx-su-sil-img.is-female{
   object-position:60% 20%;
-  transform:scale(1.03) translateY(-1.5%);
-  transform-origin:58% 65%;
+  transform:translateY(4.4%);
 }
 .cwx-su-sil-vig{
   position:absolute;inset:0;z-index:2;pointer-events:none;
@@ -393,7 +391,7 @@ function createInitialState(originId = 'custom') {
   return {
     originId,
     name: '',
-    gender: '男',
+    gender: '女',
     title: '',
     origin: tpl.玩家.档案.出身 || '江湖散人',
     faction: tpl.玩家.档案.所属势力 || '散人',

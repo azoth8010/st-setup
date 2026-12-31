@@ -143,7 +143,7 @@ test('5 页翻页、日夜切换、第 1 页环境检测、第 2 页剪影、第
 
   h.切步(2);
   const sil1 = container.querySelector('.cwx-su-sil-img');
-  assert.ok(sil1 && sil1.getAttribute('data-silhouette') === 'silhouette-male.webp');
+  assert.ok(sil1 && sil1.getAttribute('data-silhouette') === 'silhouette-female.webp');
   assert.ok(container.querySelector('.cwx-su-brief'), '第 2 页应显示势力一句话简介');
   const p2Txt = allTxt(container);
   assert.ok(p2Txt.includes('外貌 / 性格与背景补充'));
